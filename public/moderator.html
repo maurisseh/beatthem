@@ -320,7 +320,10 @@
         <select id="game-select" onchange="sendAction('SET_ACTIVE_GAME',{game:this.value})">
           <option value="jeopardy">Quizbrett</option>
           <option value="spy">Spy Master</option>
+          <option value="lobby">Spielauswahl</option>
         </select>
+        <button class="btn-secondary" style="padding:7px 12px;font-size:13px" onclick="sendAction('SHOW_LOBBY',{})" title="Overlay zeigt wieder die 3 Spiele (mit Animation)">🎰 Zur Spielauswahl</button>
+        <a href="/" style="color:#fff;font-weight:700;font-size:13px;margin-left:4px" title="Startseite / Regie">Regie ↗</a>
       </div>
       <div class="board-switch">
         <span>Weitere Seiten:</span>

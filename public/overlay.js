@@ -39,6 +39,7 @@ function initStage() {
   stageEl.appendChild(roundBadge);
 
   SpyOverlay.mount(stageEl); // Spy-Master-Ansicht (wird nur gezeigt, wenn es das aktive Spiel ist)
+  LobbyOverlay.mount(stageEl); // Show-Regie: Intro + Spielauswahl (activeGame === 'lobby')
 
   // Gewinner-Ebene (liegt über allem außer deiner Facecam-Umrandung)
   winnerLayer = document.createElement('div');
@@ -87,12 +88,21 @@ function renderOverlay(state) {
   applyGlowSettings(state.settings);
 
   // Aktives Spiel bestimmt, was im Overlay zu sehen ist (Umschalten im Moderator)
-  const spyOn = state.activeGame === 'spy' && !!state.games.seduction && state.games.seduction.version === 2;
-  boardLayer.classList.toggle('hidden', spyOn || !!jp.activeQuestion);
-  questionLayer.classList.toggle('hidden', spyOn);
-  roundBadge.classList.toggle('hidden', spyOn);
-  winnerLayer.classList.toggle('hidden', spyOn);
+  const lobbyOn = state.activeGame === 'lobby';
+  const spyOn = !lobbyOn && state.activeGame === 'spy' && !!state.games.seduction && state.games.seduction.version === 2;
+  const otherOn = lobbyOn || spyOn; // Quizbrett ausblenden
+  boardLayer.classList.toggle('hidden', otherOn || !!jp.activeQuestion);
+  questionLayer.classList.toggle('hidden', otherOn);
+  roundBadge.classList.toggle('hidden', otherOn);
+  winnerLayer.classList.toggle('hidden', otherOn);
   SpyOverlay.setVisible(spyOn);
+  LobbyOverlay.setVisible(lobbyOn);
+  if (lobbyOn) {
+    Stage.update({ ...state, players: [] }); // Facecam-Rahmen bleibt, keine Avatare
+    LobbyOverlay.render(state);
+    renderWinner({ ...state, games: { ...state.games, jeopardy: { ...jp, winnerShown: false } } });
+    return;
+  }
   if (spyOn) {
     Stage.update({ ...state, players: [] }); // nur Logo + Facecam-Rahmen, keine Avatar-Slots unten
     SpyOverlay.render(state);

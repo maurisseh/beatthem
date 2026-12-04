@@ -49,7 +49,7 @@ function startApp() {
   connectLiveState((state) => {
     lastState = state;
     autoBackupTick(state);
-    const gs = document.getElementById('game-select'); if (gs && document.activeElement !== gs) gs.value = state.activeGame === 'spy' ? 'spy' : 'jeopardy';
+    const gs = document.getElementById('game-select'); if (gs && document.activeElement !== gs) gs.value = ['spy', 'lobby'].includes(state.activeGame) ? state.activeGame : 'jeopardy';
     applyThemeColors(state.settings);
     applyGlowSettings(state.settings);
     renderBoardSelect(state);

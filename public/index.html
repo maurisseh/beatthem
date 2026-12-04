@@ -22,6 +22,16 @@
       <p class="home-sub">Welches Spiel läuft heute?</p>
     </header>
 
+    <!-- Regie: steuert, was im Overlay (OBS) zu sehen ist -->
+    <section class="regie" aria-label="Show-Regie">
+      <div class="regie-live"><span class="live-dot"></span><span>Overlay zeigt:</span> <b id="liveNow">…</b></div>
+      <div class="regie-btns">
+        <button id="btnIntro" class="glass-btn primary" type="button">🎬 Show starten (Intro)</button>
+        <button id="btnLobby" class="glass-btn" type="button">🎰 Spielauswahl zeigen</button>
+      </div>
+      <p class="regie-hint">Kachel anklicken = Spiel im Overlay auswählen (mit Animation) und Steuerung öffnen · ⚙ = nur Steuerung öffnen</p>
+    </section>
+
     <section id="tiles" class="tiles" aria-label="Spielauswahl"></section>
 
     <footer class="home-foot">

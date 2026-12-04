@@ -118,6 +118,10 @@
     <div class="beichten-topbar">
       <div>
         <h1>🤫 Beichten</h1>
+        <div class="sub" style="margin:4px 0 6px">
+          <a href="/" style="color:#fff;font-weight:700">← Regie</a> ·
+          <a href="#" style="color:#fff;font-weight:700" onclick="event.preventDefault();fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json','x-auth-token':beichtenGetToken()},body:JSON.stringify({type:'SHOW_LOBBY',payload:{}})})">🎰 Overlay: Zur Spielauswahl</a>
+        </div>
         <div class="sub">
           Text hier eintragen — Speicherung läuft automatisch.
           Viewer-Ansicht zum Aufdecken/Navigieren:

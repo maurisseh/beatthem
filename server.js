@@ -186,6 +186,7 @@ function defaultState() {
     ],
     soundboard: { sounds: [] }, // { id, name, dataUrl }
     home: home.defaultHome(),   // Startseite: Kachelbilder/-titel (Bilder nur über /media/home/<id>)
+    lobby: home.defaultLobby(), // Show-Regie: Intro/Spielauswahl im Overlay (activeGame === 'lobby')
     soundTrigger: null // { id, ts } — transientes Signal ans Overlay: "spiel diesen Sound ab"
   };
 }
@@ -536,6 +537,7 @@ function applyAction(action) {
       break;
 
     case 'SET_ACTIVE_GAME':
+      if (payload.game === 'lobby') { home.applyHomeAction(state, { type: 'SHOW_LOBBY' }); break; } // Spielauswahl mit Einflug
       state.activeGame = payload.game;
       break;
 
@@ -1285,6 +1287,9 @@ const server = http.createServer(async (req, res) => {
       applyAction(action);
       saveState();
       broadcastState();
+      // Show-Regie: nach der Auswahl-Animation automatisch ins gewählte Spiel wechseln
+      const sw = home.takePendingSwitch();
+      if (sw) setTimeout(() => { if (sw.run(state)) { saveState(); broadcastState(); } }, sw.ms);
       return sendJson(res, 200, { ok: true });
     } catch (e) {
       return sendJson(res, 400, { ok: false, error: String(e) });

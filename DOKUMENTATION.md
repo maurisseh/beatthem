@@ -11,10 +11,23 @@ Dieser Block wird am Ende jeder Arbeits-Session aktualisiert. Er ist dafür da,
 dass ein neuer Claude-Chat (oder du selbst) in 10 Sekunden weiß, woran gerade
 gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 
-**Zuletzt aktualisiert:** nach dem **Quizbrett-Redesign „Jackpot“** (Apple-Look, neue Schrift + Farben); davor: Startseite / Spielauswahl
+**Zuletzt aktualisiert:** nach der **Show-Regie** (Intro + Spielauswahl im Overlay); davor: Quizbrett-Redesign „Jackpot“, Startseite
 
 **Funktioniert gerade:**
-- ✅ **SHOW HEISST JETZT „JACKPOT“ + QUIZBRETT IM APPLE-LOOK (neu):** Titel/Startseite/Moderator-Kopf = „Jackpot“
+- ✅ **SHOW-REGIE: INTRO + SPIELAUSWAHL IM OVERLAY (neu):** neuer Overlay-Modus `activeGame === 'lobby'` in `/overlay.html`
+  (Modul `public/games/lobby/lobby-overlay.js/.css`, alles unter `#lobby`, reine CSS-Animationen). State `lobby: { phase, ts, pick, played }`,
+  phase `intro` (Logo bzw. Schriftzug „Jackpot“ fliegt groß rein, Lichtring, „Willkommen zur Spielshow“, wandert an den Logo-Platz oben Mitte,
+  dann fliegen die 3 Kacheln ein) | `select` (nur Kacheln, nach einem Spiel) | `picked` (gewählte Kachel hebt ab, fliegt in die Mitte, Zoom +
+  Lichtblitz; die anderen fallen weg). **Server wechselt nach 2,9 s (`PICK_MS`) automatisch ins Spiel** (quiz→`jeopardy`, spy→`spy`);
+  Beichten hat noch keinen Platz im Haupt-Overlay → Kachel bleibt groß stehen. Actions `SHOW_INTRO` (setzt „gespielt“ zurück), `SHOW_LOBBY`,
+  `SHOW_PICK {id}`; `SET_ACTIVE_GAME {game:'lobby'}` = `SHOW_LOBBY`. Logik in `server-home.js` (`takePendingSwitch()`, im `/api/action`-Handler
+  per `setTimeout` ausgeführt; wird abgebrochen, wenn inzwischen umentschieden wurde). OBS-Neuladen spielt nichts doppelt ab (`skip-anim` über
+  `lobby.ts` + `serverNow`). Facecam-Loch bleibt frei, Avatare sind in der Lobby ausgeblendet, „✓ Gespielt“-Badge auf Kacheln.
+  **Steuerung:** Startseite `/` = Regiepult (Live-Anzeige „Overlay zeigt“, Knöpfe „Show starten (Intro)“ / „Spielauswahl zeigen“, Kachel-Klick =
+  `SHOW_PICK` + öffnet nach 0,9 s die Steuerung, ⚙ = nur Steuerung öffnen, Badges „● Live“/„✓ Gespielt“). Zurück: Quiz-Moderator (Dropdown-Option
+  „Spielauswahl“ + Knopf „🎰 Zur Spielauswahl“ + Link „Regie“), Spy-Live-Steuerung (Umschalter-Knopf „🎰 Spielauswahl“), Beichten-Moderator (Links).
+  Das 9:16-Overlay kennt die Lobby noch nicht (zeigt weiter das Quiz).
+- ✅ **SHOW HEISST JETZT „JACKPOT“ + QUIZBRETT IM APPLE-LOOK:** Titel/Startseite/Moderator-Kopf = „Jackpot“
   (Standard `logoText: 'JACKPOT'`, `meta.name: 'Jackpot'`; das Jackpot-Logo wird wie bisher in den Moderator-Einstellungen als PNG hochgeladen →
   erscheint im Overlay oben Mitte und auf der Startseite). **Schrift Quizbrett:** Inter Display (SF-Pro-ähnlich), **lokal** in `public/fonts/`
   (SemiBold/Bold/ExtraBold als .woff, Latin-Subset, OFL-Lizenz liegt bei), Variable `--font-quiz`; keine erzwungenen Großbuchstaben mehr

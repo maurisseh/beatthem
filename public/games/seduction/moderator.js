@@ -8,10 +8,12 @@ function boot() { bootCommon(onData); }
 
 // Umschalter: Was zeigt das Haupt-Overlay (/overlay.html) gerade?
 window.onPub = (pub) => {
-  const spy = pub.activeGame === 'spy';
+  const g = pub.activeGame === 'spy' ? 'spy' : pub.activeGame === 'lobby' ? 'lobby' : 'jeopardy';
   $('gameSwitch').innerHTML = `<span class="sub" style="margin-right:6px">Overlay zeigt:</span><div class="gs" style="display:inline-flex">
-    <button class="${spy ? '' : 'on'}" onclick="act('SET_ACTIVE_GAME',{game:'jeopardy'})">Quizbrett</button>
-    <button class="${spy ? 'on' : ''}" onclick="act('SET_ACTIVE_GAME',{game:'spy'})">Spy Master</button></div>`;
+    <button class="${g === 'jeopardy' ? 'on' : ''}" onclick="act('SET_ACTIVE_GAME',{game:'jeopardy'})">Quizbrett</button>
+    <button class="${g === 'spy' ? 'on' : ''}" onclick="act('SET_ACTIVE_GAME',{game:'spy'})">Spy Master</button>
+    <button class="${g === 'lobby' ? 'on' : ''}" onclick="act('SHOW_LOBBY',{})" title="Overlay zeigt wieder die 3 Spiele">🎰 Spielauswahl</button></div>
+    <a href="/" style="margin-left:8px;color:#fff;font-weight:700;font-size:13px">Regie ↗</a>`;
 };
 
 function cardsOf(g, side) {

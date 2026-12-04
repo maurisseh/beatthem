@@ -39,8 +39,10 @@
         <span class="tile-kicker">${String(i + 1).padStart(2, '0')}</span>
         <h2 class="tile-title"></h2>
         <p class="tile-sub">${g.subtitle}</p>
-        <span class="tile-go">Spielen <b>→</b></span>
+        <span class="tile-go">Im Overlay starten <b>→</b></span>
       </div>
+      <a class="tile-cfg" href="${g.href}" title="Nur Steuerung öffnen (Overlay bleibt, wie es ist)">⚙</a>
+      <span class="tile-badge"></span>
       <div class="tile-edit" aria-label="Kachel bearbeiten">
         <button type="button" class="glass-btn primary" data-act="pick">📁 Bild wählen</button>
         <button type="button" class="glass-btn" data-act="remove">Bild entfernen</button>
@@ -54,8 +56,18 @@
       </div>`;
     tilesEl.appendChild(a);
 
-    // Im Bearbeiten-Modus nicht navigieren
-    a.addEventListener('click', e => { if (editMode) e.preventDefault(); });
+    // Klick: Spiel im Overlay auswählen (Animation) und danach die Steuerung öffnen.
+    // Im Bearbeiten-Modus passiert nichts; ⚙ öffnet nur die Steuerung.
+    a.addEventListener('click', async e => {
+      if (e.target.closest('.tile-cfg')) { if (editMode) e.preventDefault(); return; }
+      e.preventDefault();
+      if (editMode || a.classList.contains('is-starting')) return;
+      a.classList.add('is-starting');
+      const ok = await send('SHOW_PICK', { id: g.id });
+      if (!ok) { a.classList.remove('is-starting'); return; }
+      toast(g.id === 'beichten' ? 'Beichten ausgewählt' : 'Overlay wechselt gleich ins Spiel …');
+      setTimeout(() => { location.href = g.href; }, 900);
+    });
 
     // Leichte 3D-Neigung + Lichtpunkt folgt der Maus
     a.addEventListener('pointermove', e => {
@@ -106,8 +118,16 @@
   });
 
   // ---------- Render aus State ----------
+  const LIVE_NAMES = { lobby: 'Spielauswahl', jeopardy: 'Quizbrett', spy: 'Spy Master' };
   function render() {
     const s = state || {};
+    const lobby = s.lobby || {};
+    const live = s.activeGame || 'jeopardy';
+    let liveTxt = LIVE_NAMES[live] || live;
+    if (live === 'lobby' && lobby.phase === 'intro') liveTxt = 'Intro / Spielauswahl';
+    if (live === 'lobby' && lobby.phase === 'picked' && lobby.pick) liveTxt = 'Auswahl: ' + (GAMES.find(g => g.id === lobby.pick) || {}).title;
+    $('#liveNow').textContent = liveTxt;
+    const liveTile = live === 'jeopardy' ? 'quiz' : live === 'spy' ? 'spy' : (live === 'lobby' && lobby.phase === 'picked' && lobby.pick === 'beichten' ? 'beichten' : null);
     const settings = s.settings || {};
     const tiles = (s.home && s.home.tiles) || [];
 
@@ -149,6 +169,13 @@
       } else {
         img.removeAttribute('src'); delete img.dataset.src; img.classList.remove('is-loaded');
       }
+      // Badge: läuft gerade im Overlay / schon gespielt
+      const badge = el.querySelector('.tile-badge');
+      const played = (lobby.played || []).includes(g.id);
+      badge.textContent = liveTile === g.id ? '● Live' : played ? '✓ Gespielt' : '';
+      badge.className = 'tile-badge' + (liveTile === g.id ? ' is-live' : played ? ' is-played' : '');
+      el.classList.remove('is-starting');
+
       const fy = Number.isFinite(t.focusY) ? t.focusY : 50;
       img.style.objectPosition = `50% ${fy}%`;
 
@@ -274,6 +301,10 @@
     } catch (_) {}
     return false;
   }
+
+  // ---------- Regie-Knöpfe ----------
+  $('#btnIntro').addEventListener('click', () => send('SHOW_INTRO', {}, 'Intro läuft im Overlay'));
+  $('#btnLobby').addEventListener('click', () => send('SHOW_LOBBY', {}, 'Spielauswahl im Overlay'));
 
   // ---------- Bearbeiten-Modus ----------
   $('#editToggle').addEventListener('click', () => {
