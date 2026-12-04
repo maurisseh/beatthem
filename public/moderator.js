@@ -314,7 +314,7 @@ function renderAnswerControls(state, q) {
     html += `<h3>Dran: <span style="color:${active.color}">${escapeHtml(active.name)}</span></h3>
       <div class="answer-btns">
         <button class="btn-right" onclick="sendAction('ANSWER_CORRECT')">✔ ANTWORT RICHTIG <small>+${q.value}</small></button>
-        <button class="btn-wrong" onclick="sendAction('ANSWER_WRONG')">✘ ANTWORT FALSCH <small>${penalty ? '−' + q.value : '±0'}</small></button>
+        <button class="btn-wrong" onclick="sendAction('ANSWER_WRONG')">✘ ANTWORT FALSCH <small>${penalty ? '−' + Math.round(q.value / 2) : '±0'}</small></button>
       </div>`;
   } else {
     // ---- Nach "falsch": weitergeben (Klau) oder beenden ----

@@ -11,9 +11,28 @@ Dieser Block wird am Ende jeder Arbeits-Session aktualisiert. Er ist dafür da,
 dass ein neuer Claude-Chat (oder du selbst) in 10 Sekunden weiß, woran gerade
 gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 
-**Zuletzt aktualisiert:** nach der **Show-Regie** (Intro + Spielauswahl im Overlay); davor: Quizbrett-Redesign „Jackpot“, Startseite
+**Zuletzt aktualisiert:** nach der **Admin-Seite, Teil 1** (`/admin.html` mit Tabs Show/Quiz/Beichten/Spy Master); davor: Show-Regie (Intro + Spielauswahl), Quizbrett-Redesign „Jackpot“
 
 **Funktioniert gerade:**
+- ✅ **ADMIN-SEITE, TEIL 1 (neu):** `/admin.html` = zentrale Seite, um die Show **vor** dem Stream vorzubereiten
+  (Dateien `public/admin.html`, `public/admin/admin.js`, `public/admin/admin.css`; baut auf `home/home.css` auf → gleicher Liquid-Glass-Look,
+  Inter Display, Violett/Pink, Farben + Logo kommen aus `settings`). Erreichbar über Startseite (Knopf „⚙ Admin · Show vorbereiten“ unten),
+  Quiz-Moderator-Kopf („Admin ↗“, öffnet `#quiz`), Spy-Admin und Beichten-Moderator (Links „⚙ Admin“). Tabs mit Adresse `#show|#quiz|#beichten|#spy`:
+  **Show** = Spieler + Einstellungen (Logo, Farben, Hintergrund, Facecam, Glow, Spielende, OBS-Links, **Backup Export/Import**) — gemeinsame Sachen
+  nur hier; **Quiz** = Fragen & Kategorien (Bretter, Text-Import, Bilder); **Beichten** = die 50 Texte; **Spy Master** = Spieler + Aussagen + Einstellungen.
+  **Keine Editoren neu gebaut:** die bestehenden Seiten werden per `<iframe>` eingebettet und mit `?embed=<bereich>` geladen. `public/admin/embed.js`
+  (steht im `<head>` von `moderator.html`, `games/beichten/moderator.html`, `games/seduction/admin.html`) setzt dann `html.embedded[data-embed=…]`,
+  lädt `admin/embed.css` (blendet Live-Teile aus: Moderator-Kopf + Tab „Spielbrett“, Beichten-Blätterknöpfe/„Im Viewer zeigen“, Spy-Link zur Live-Steuerung)
+  und lässt Links das ganze Fenster wechseln. **Ohne `?embed` (oder außerhalb eines iframes) ändert sich an den Seiten nichts.**
+  Show + Quiz teilen sich **einen** eingebetteten Moderator (`embedSection('show'|'quiz')` schaltet um) → Auto-Backup/Wiederherstellung läuft nur
+  einmal. Login = `modToken` (Admin schreibt denselben Token auch in `beichten_auth_token`); läuft die Sitzung ab, meldet die eingebettete Seite das per
+  `postMessage({type:'jackpot-auth-lost'})` und die Admin-Seite zeigt ihren Login. Gespeichert wird wie bisher automatisch über `/api/action`;
+  **Server, State und Backup-Format sind unverändert** (`server.js` wurde in diesem Schritt nicht angefasst). Live-Steuerung bleibt auf den Moderator-Seiten.
+  Handy: Tabs wischbar, Spieler-Zeilen brechen um.
+  **Teil 2 = nächster Chat:** Tab „Spiele anlegen“ (an/aus, Reihenfolge, Name, Untertitel, Kachelbild → Startseite + Spielauswahl im Overlay holen ihre Kacheln
+  aus dieser Liste statt fest 3). Plan: neue Liste im State (z. B. `show.games[{id, type, enabled, title, subtitle, image…}]`), einmalige Übernahme aus
+  `home.tiles`, `server-home.js` (`takePendingSwitch`/`SHOW_PICK`) + `home.js` + `lobby-overlay.js` auf die Liste umstellen, Tab in `admin.js` ergänzen
+  (eigener Bereich, kein iframe). Die Kachelbilder werden bis dahin weiter auf der Startseite („Bilder bearbeiten“) gepflegt.
 - ✅ **SHOW-REGIE: INTRO + SPIELAUSWAHL IM OVERLAY (neu):** neuer Overlay-Modus `activeGame === 'lobby'` in `/overlay.html`
   (Modul `public/games/lobby/lobby-overlay.js/.css`, alles unter `#lobby`, reine CSS-Animationen). State `lobby: { phase, ts, pick, played }`,
   phase `intro` (Logo bzw. Schriftzug „Jackpot“ fliegt groß rein, Lichtring, „Willkommen zur Spielshow“, wandert an den Logo-Platz oben Mitte,
@@ -53,8 +72,8 @@ gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
   Quizbrett 16:9 + 9:16: Fragetext passt sich automatisch an (`fitText()` in client.js; mobil weiterhin Stufen), **Timer ist jetzt ein Ring**
   (`paintTimer()`, CSS-Var `--p`). Spy Master: neues Agenten-Glas-Layout, Karten 230×372, große Schrift mit `fitText` (20–48 px), Neon Orange vs. Türkis
   (`spy-overlay.css`, RGB-Variablen `--c1-rgb/--c2-rgb/--pc-rgb`). Moderator/Admin-Seiten erben das neue Stylesheet.
-  **Nächste Roadmap-Punkte (je ein eigener Chat):** allgemeine Admin-Seite mit Tabs je Spiel
-  + Tab „Spiele anlegen“, Sound-Fragen im Quiz, Beichten in den Overlay-Umschalter, 9:16-Variante von Spy Master.
+  **Nächste Roadmap-Punkte (je ein eigener Chat):** ~~allgemeine Admin-Seite mit Tabs je Spiel~~ (Teil 1 erledigt)
+  + Tab „Spiele anlegen“ (Teil 2), Sound-Fragen im Quiz, Beichten in den Overlay-Umschalter, 9:16-Variante von Spy Master.
 - ✅ **Automatisches Umschalten des Overlays:** `/overlay.html` zeigt je nach `state.activeGame` das Quizbrett (`jeopardy`)
   oder Spy Master (`spy`). Umschalter: Dropdown „Overlay zeigt“ im Haupt-Moderator-Kopf und Schalter in der Spy-Live-Steuerung;
   `SPY_START_ROUND` stellt automatisch auf Spy Master. Im OBS reicht also EINE Browser-Quelle (`/overlay.html`).
@@ -86,7 +105,7 @@ gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
   abgeschlossenen Frage (`ANSWER_CORRECT` / `END_QUESTION`) rückt `activePlayerId` zum nächsten Spieler
   der Liste. Manuelles Umschalten bleibt möglich („Dran“-Leiste).
 - ✅ **ANTWORT RICHTIG / FALSCH** statt ±Punkte: Richtig = Punkte an den Spieler, der dran ist, Frage
-  abgehakt + geschlossen, nächster Spieler. Falsch = optional Minuspunkte (Einstellung `wrongPenalty`),
+  abgehakt + geschlossen, nächster Spieler. Falsch = optional **halbe** Punktzahl als Minuspunkte (200er → −100, gerundet; Einstellung `wrongPenalty`),
   Spieler wird in `jeopardy.triedIds` vermerkt, danach „→ Spielername“ (Klau) oder „Niemand – Frage beenden“.
 - ✅ **Fragen-Timer** (`jeopardy.timer`): Dauer einstellbar, Start/Pause/Weiter/Ausblenden im Moderator,
   Anzeige in beiden Overlays (16:9 + 9:16), per Server-Zeitstempel synchron (`serverNow` im State).
@@ -140,8 +159,8 @@ gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 - ⬜ Soundboard-UI, Mehrfach-Show-UI, restliche Spiele, Tastatur-Shortcuts
 
 **Nächster konkreter Schritt (Vorschlag):**
-→ Quiz-Arena-Anbindung (Format klären) **oder** Emoji-Rätsel-Oberfläche
-(Punkt 4 aus [Abschnitt 12](#12-offene-baustellen--nächste-schritte)).
+→ **Admin-Seite Teil 2: Tab „Spiele anlegen“** (Plan siehe erster Punkt oben). Danach: Sound-Fragen im Quiz, Beichten in den Overlay-Umschalter,
+9:16-Variante von Spy Master, Quiz-Arena-Anbindung, Emoji-Rätsel-Oberfläche.
 
 **So startest du damit einen neuen Chat:**
 > "Hier ist der aktuelle Stand von Beat the M (ZIP/Doku im Anhang oder im
@@ -668,6 +687,7 @@ Keine Installation von Paketen nötig. Standardmäßig auf Port 3000
 (`PORT`-Umgebungsvariable überschreibbar).
 
 - Startseite / Spielauswahl: `http://localhost:3000/` (bzw. `/index.html`)
+- Admin (Show vorbereiten: Spieler, Design, Quiz, Beichten, Spy Master): `http://localhost:3000/admin.html`
 - Moderator: `http://localhost:3000/moderator.html`
 - Overlay (für OBS Browser-Quelle): `http://localhost:3000/overlay.html`
 

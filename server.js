@@ -789,7 +789,8 @@ function applyAction(action) {
       const found = currentQuestion();
       const p = state.players.find(p => p.id === state.activePlayerId);
       if (!found || !p || jp().triedIds.includes(p.id)) break;
-      if (state.settings.wrongPenalty !== false) p.score -= found.q.value;
+      // Falsch = halbe Punktzahl abziehen (z. B. 200er-Frage → −100); abschaltbar in den Einstellungen
+      if (state.settings.wrongPenalty !== false) p.score -= Math.round(found.q.value / 2);
       jp().triedIds.push(p.id);
       timerReset(); // der nächste Spieler bekommt einen frischen Timer
       break;

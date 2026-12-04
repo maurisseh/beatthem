@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jackpot — Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/home/home.css">
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body class="home-body admin-body">
+  <div class="home-bg" aria-hidden="true">
+    <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+  </div>
+
+  <div class="adm">
+    <header class="adm-head">
+      <a class="adm-brand" href="/" title="Zur Startseite / Regie">
+        <img id="admLogo" class="adm-logo hidden" alt="">
+        <span id="admName" class="adm-name">Jackpot</span>
+        <span class="adm-badge">Admin</span>
+      </a>
+      <nav class="adm-tabs" role="tablist" aria-label="Bereiche">
+        <button class="adm-tab" role="tab" data-tab="show" type="button"><span>🎛</span>Show</button>
+        <button class="adm-tab" role="tab" data-tab="quiz" type="button"><span>🎯</span>Quiz</button>
+        <button class="adm-tab" role="tab" data-tab="beichten" type="button"><span>🤫</span>Beichten</button>
+        <button class="adm-tab" role="tab" data-tab="spy" type="button"><span>🕵️</span>Spy Master</button>
+      </nav>
+      <div class="adm-links">
+        <a class="glass-btn" href="/">← Regie</a>
+        <a class="glass-btn" href="/overlay.html" target="_blank" rel="noopener">📺 Overlay</a>
+        <button id="admLogout" class="glass-btn hidden" type="button">Abmelden</button>
+      </div>
+    </header>
+
+    <div class="adm-info">
+      <p id="admHint" class="adm-hint"></p>
+      <span class="adm-save"><span class="dot"></span>Speichert automatisch</span>
+    </div>
+
+    <main id="admFrames" class="adm-frames">
+      <div id="admEmpty" class="adm-empty">Bitte anmelden …</div>
+    </main>
+  </div>
+
+  <!-- Login: derselbe modToken wie Moderator, Spy Master und Startseite -->
+  <div id="loginDlg" class="dlg hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <form id="loginForm" class="dlg-card">
+      <h2 id="loginTitle">Admin-Login</h2>
+      <p>Hier bereitest du die Show vor. Gleiches Passwort wie der Moderator.</p>
+      <input id="loginPw" type="password" placeholder="Passwort" autocomplete="current-password" required>
+      <p id="loginErr" class="dlg-err hidden">Falsches Passwort.</p>
+      <div class="dlg-row">
+        <a class="glass-btn" href="/">Zur Startseite</a>
+        <button type="submit" class="glass-btn primary">Anmelden</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="/admin/admin.js"></script>
+</body>
+</html>

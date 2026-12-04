@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <title>Quizshow — Moderator</title>
 <link rel="stylesheet" href="style.css">
+<script src="/admin/embed.js"></script>
 <style>
   body.moderator-body { padding: 0; }
 
@@ -324,6 +325,7 @@
         </select>
         <button class="btn-secondary" style="padding:7px 12px;font-size:13px" onclick="sendAction('SHOW_LOBBY',{})" title="Overlay zeigt wieder die 3 Spiele (mit Animation)">🎰 Zur Spielauswahl</button>
         <a href="/" style="color:#fff;font-weight:700;font-size:13px;margin-left:4px" title="Startseite / Regie">Regie ↗</a>
+        <a href="/admin.html#quiz" style="color:#fff;font-weight:700;font-size:13px;margin-left:4px" title="Show vorbereiten (Fragen, Spieler, Design)">Admin ↗</a>
       </div>
       <div class="board-switch">
         <span>Weitere Seiten:</span>
@@ -497,7 +499,7 @@
         <h3>Spielende</h3>
         <div class="field">
           <label><input type="checkbox" id="autoWinner" onchange="updateSetting('autoWinner', this.checked)"> Gewinner-Animation automatisch starten</label>
-          <label><input type="checkbox" id="wrongPenalty" onchange="updateSetting('wrongPenalty', this.checked)"> Falsche Antwort zieht Punkte ab</label>
+          <label><input type="checkbox" id="wrongPenalty" onchange="updateSetting('wrongPenalty', this.checked)"> Falsche Antwort zieht die halben Punkte ab (z. B. 200er-Frage → −100)</label>
           <div id="backup-info" class="hint" style="margin-top:6px;">Browser-Backup: noch nicht erstellt</div>
           <div class="hint">Startet, sobald <b>jede befüllte Frage aller Bretter</b> abgehakt und die letzte geschlossen ist (leere Fragen/Bretter zählen nicht mit).
             Der Gewinner (meiste Punkte, bei Gleichstand alle Punktbesten) wird groß im Overlay gezeigt.

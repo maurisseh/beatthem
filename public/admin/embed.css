@@ -1,0 +1,47 @@
+/* Jackpot — Einbettungsmodus (nur aktiv mit html.embedded, also innerhalb von /admin.html).
+   Blendet alles aus, was zur LIVE-Steuerung gehört; die Vorbereitung bleibt wie gewohnt. */
+
+html.embedded, html.embedded body { background: transparent !important; }
+html.embedded body { min-height: 0; }
+html.embedded body.moderator-body { background: transparent !important; }
+
+/* ---------- Quiz-Moderator (moderator.html) ---------- */
+html.embedded .app-header { display: none !important; }
+html.embedded .tabs { padding: 4px 22px 0; border-bottom-color: rgba(255,255,255,.12); }
+html.embedded .tab-panel { padding: 20px 22px 48px; }
+/* Live-Tab „Spielbrett“ gibt es in der Admin-Seite nicht */
+html.embedded .tab-btn[data-tab="board"] { display: none !important; }
+/* Tab „Quiz“: nur Fragen & Kategorien, keine inneren Tabs */
+html.embedded[data-embed="quiz"] .tabs { display: none !important; }
+html.embedded[data-embed="quiz"] .tab-btn[data-tab="players"],
+html.embedded[data-embed="quiz"] .tab-btn[data-tab="settings"] { display: none !important; }
+/* Tab „Show“: Spieler + Einstellungen, aber nicht Fragen */
+html.embedded[data-embed="show"] .tab-btn[data-tab="setup"] { display: none !important; }
+
+/* ---------- Beichten (games/beichten/moderator.html) ---------- */
+html.embedded[data-embed="beichten"] body { padding: 18px 22px 48px; }
+html.embedded[data-embed="beichten"] .beichten-topbar h1,
+html.embedded[data-embed="beichten"] .beichten-topbar div.sub:first-of-type,
+html.embedded[data-embed="beichten"] .beichten-controls,
+html.embedded[data-embed="beichten"] [data-jump] { display: none !important; }
+html.embedded[data-embed="beichten"] .beichten-topbar { margin-bottom: 14px; }
+/* „aktive Beichte“ ist eine Live-Info → in der Vorbereitung nicht hervorheben */
+html.embedded[data-embed="beichten"] .beichten-card.is-active { border-color: #3b3f66; box-shadow: none; }
+html.embedded[data-embed="beichten"] .beichten-login { margin-top: 60px; }
+
+/* ---------- Spy Master (games/seduction/admin.html) ---------- */
+html.embedded[data-embed="spy"] body { padding: 18px 22px 48px; }
+html.embedded[data-embed="spy"] .topbar .sub,
+html.embedded[data-embed="spy"] .topbar a[href="/games/seduction/moderator.html"],
+html.embedded[data-embed="spy"] .how { display: none !important; }
+html.embedded[data-embed="spy"] .topbar h1 { display: none; }
+html.embedded[data-embed="spy"] .topbar { justify-content: flex-end; margin-bottom: 8px; }
+
+/* ---------- Handy: Spieler-Zeilen umbrechen statt abschneiden ---------- */
+@media (max-width: 700px) {
+  html.embedded .player-card { flex-wrap: wrap; }
+  html.embedded .player-card input[type=text] { flex: 1 1 140px; min-width: 0; }
+  html.embedded .tab-panel { padding: 14px 12px 40px; }
+  html.embedded[data-embed="beichten"] body,
+  html.embedded[data-embed="spy"] body { padding: 12px 12px 40px; }
+}
