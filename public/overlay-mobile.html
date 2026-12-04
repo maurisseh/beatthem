@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<title>Beat the M — Overlay 9:16 (TikTok)</title>
+<title>Jackpot — Overlay 9:16 (TikTok)</title>
 <link rel="stylesheet" href="style.css">
 <style>
   /*
@@ -49,8 +49,8 @@
   }
   .m-idle { display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; }
   .m-idle .m-board {
-    font-family: var(--font-display); font-size: 72px; letter-spacing: 6px;
-    color: var(--color-secondary); text-shadow: 0 4px 10px rgba(0,0,0,.7);
+    font-family: var(--font-quiz); font-weight: 800; font-size: 84px; letter-spacing: -.03em;
+    color: #fff; text-shadow: 0 4px 18px rgba(0,0,0,.6);
   }
 
   /* ---- Unten: nur der Spieler, der dran ist (Icon + Name) ---- */
@@ -63,7 +63,7 @@
   .m-players .stage-plate {
     height: auto; min-width: 260px; max-width: 800px; padding: 8px 30px; border-radius: 26px; border-width: 3px;
   }
-  .m-players .stage-plate-name { width: auto; max-width: 100%; font-size: 40px; font-weight: 800; letter-spacing: .5px; }
+  .m-players .stage-plate-name { width: auto; max-width: 100%; font-size: 42px; font-weight: 700; letter-spacing: -.015em; }
   .m-players .stage-plate-score { font-size: 44px; }
   /* solange der Gewinner läuft, ruhen die Animationen dahinter */
   #stage.winner-on .stage-slot .stage-avatar, #stage.winner-on .question-card { animation: none; }
@@ -76,7 +76,7 @@
   .m-winner.show { opacity: 1; visibility: visible; transition: opacity .6s ease; }
   .m-winner-dim {
     position: absolute; inset: 0;
-    background: radial-gradient(circle at 50% 40%, rgba(22,26,78,.985) 0%, rgba(4,5,15,.99) 80%);
+    background: radial-gradient(circle at 50% 40%, rgba(48,24,92,.985) 0%, rgba(6,4,16,.99) 80%);
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 70px); mask-image: linear-gradient(to bottom, transparent 0, #000 70px);
   }
   .m-winner canvas { position: absolute; left: 0; top: 0; width: 1080px; height: 1016px; }
@@ -84,8 +84,8 @@
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
   }
   .mw-title {
-    font-family: var(--font-display); font-size: 110px; line-height: 1.05; letter-spacing: 8px;
-    color: var(--color-secondary); text-shadow: 0 0 36px rgba(var(--wc), .85), 0 6px 0 rgba(0,0,0,.5);
+    font-family: var(--font-quiz); font-weight: 800; font-size: 120px; line-height: 1.05; letter-spacing: -.035em;
+    color: #fff; text-shadow: 0 0 36px rgba(var(--wc), .85), 0 6px 0 rgba(0,0,0,.5);
     animation: mw-pop .9s cubic-bezier(.2,1.6,.4,1) both; text-align: center;
   }
   @keyframes mw-pop { from { transform: scale(.2) translateY(-80px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -100,10 +100,10 @@
     background: rgba(10,12,30,.95); overflow: hidden; display: flex; align-items: center; justify-content: center;
   }
   .mw-avatar img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-  .mw-avatar .ph { font-family: var(--font-display); font-size: calc(var(--sz) * .5); color: var(--pc); opacity: .6; }
-  .mw-name { font-family: var(--font-display); font-size: var(--nsz); line-height: 1.1; letter-spacing: 4px; color: #fff;
+  .mw-avatar .ph { font-family: var(--font-quiz); font-size: calc(var(--sz) * .5); color: var(--pc); opacity: .6; }
+  .mw-name { font-family: var(--font-quiz); font-weight: 800; font-size: var(--nsz); line-height: 1.1; letter-spacing: -.02em; color: #fff;
              text-shadow: 0 4px 0 rgba(0,0,0,.5); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .mw-score { font-family: var(--font-display); font-size: var(--ssz); line-height: 1.1; letter-spacing: 3px; color: var(--color-secondary); }
+  .mw-score { font-family: var(--font-quiz); font-weight: 700; font-size: var(--ssz); line-height: 1.1; letter-spacing: -.02em; color: #fff; }
 </style>
 </head>
 <body class="overlay-body">

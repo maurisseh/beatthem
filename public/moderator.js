@@ -872,7 +872,7 @@ function renderSettingsTab(state) {
     : '<span class="hint">kein Logo</span>';
 
   document.getElementById('glowEnabled').checked = s.glowEnabled !== false;
-  document.getElementById('glowColor').value = s.glowColor || '#f5c518';
+  document.getElementById('glowColor').value = s.glowColor || '#FF4D8D';
   document.getElementById('glowBlur').value = s.glowBlur ?? 18;
   document.getElementById('glowBlurVal').textContent = s.glowBlur ?? 18;
   document.getElementById('glowIntensity').value = s.glowIntensity ?? 70;

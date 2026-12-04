@@ -101,7 +101,7 @@ function renderOverlay(state) {
     return;
   }
 
-  roundBadge.textContent = (currentBoard(state).name || '').toUpperCase(); // Name des Bretts
+  roundBadge.textContent = currentBoard(state).name || ''; // Name des Bretts (Groß/Klein wie eingegeben)
 
   Stage.update(state); // Logo-PNG, Avatare, Host-Facecam, Blinken des aktiven Spielers
   renderBoard(state);
@@ -124,7 +124,7 @@ function renderBoard(state) {
   const HEADER_H = 84; // Kopfzeile mit den Kategorienamen (bis zu zwei Zeilen)
   grid.style.gridTemplateRows = `${HEADER_H}px repeat(${rows}, 1fr)`;
   const rowH = (Stage.SAFE_CONTENT_AREA.h - HEADER_H - rows * 8) / rows;
-  wrap.style.setProperty('--cell-fs', Math.min(38, Math.floor(rowH * 0.62)) + 'px');
+  wrap.style.setProperty('--cell-fs', Math.min(58, Math.floor(rowH * 0.6)) + 'px');
 
   // Kategorie-Schrift: Startgröße je nach Kategorienanzahl, danach wird pro Kategorie gemessen und
   // nur so weit verkleinert, wie nötig (kein Umbruch mitten im Wort, nichts läuft über)
@@ -148,7 +148,10 @@ function renderBoard(state) {
       const cell = document.createElement('div');
       if (!q) { cell.className = 'cell answered'; grid.appendChild(cell); return; }
       cell.className = 'cell' + (q.answered ? ' answered' : '');
-      cell.textContent = q.value;
+      const val = document.createElement('span');
+      val.className = 'cell-val';
+      val.textContent = q.value;
+      cell.appendChild(val);
       grid.appendChild(cell);
     });
   }
@@ -188,7 +191,7 @@ function renderQuestion(state) {
   const card = document.createElement('div');
   card.className = 'question-card question-overlay' + (jp.timer && jp.timer.visible ? ' has-timer' : '');
   card.innerHTML = `
-    <div class="question-value">${q.value} PUNKTE</div>
+    <div class="question-value">${q.value} Punkte</div>
     ${jp.timer && jp.timer.visible ? `<div class="q-timer" id="q-timer">${formatTimer(timerSecondsLeft(jp.timer))}</div>` : ''}
     ${q.question ? `<div class="question-text">${escapeHtml(q.question)}</div>` : ''}
     ${q.mediaType === 'image' ? `<img class="question-img" src="${questionImageUrl(q)}" alt="">` : ''}
@@ -223,7 +226,7 @@ function renderWinner(state) {
 
   const title = document.createElement('div');
   title.className = 'winner-title';
-  title.textContent = tie ? 'UNENTSCHIEDEN' : '🏆 GEWINNER 🏆';
+  title.textContent = tie ? 'Unentschieden' : '🏆 Gewinner';
   winnerContent.appendChild(title);
 
   const row = document.createElement('div');
@@ -260,7 +263,7 @@ function renderWinner(state) {
     name.textContent = p.name;
     const score = document.createElement('div');
     score.className = 'winner-score';
-    score.textContent = p.score + ' PUNKTE';
+    score.textContent = p.score + ' Punkte';
 
     avWrap.append(glow, av);
     card.append(avWrap, name, score);
@@ -270,7 +273,7 @@ function renderWinner(state) {
 
   winnerLayer.classList.add('show');
   document.getElementById('stage').classList.add('winner-on');
-  startConfetti([...winners.map(w => w.color), '#f5c518', '#ffffff', '#ffd966']);
+  startConfetti([...winners.map(w => w.color), '#FF4D8D', '#6D5BFF', '#ffffff', '#FFC2D9']);
 }
 
 function hideWinner() {

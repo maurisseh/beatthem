@@ -11,10 +11,20 @@ Dieser Block wird am Ende jeder Arbeits-Session aktualisiert. Er ist dafür da,
 dass ein neuer Claude-Chat (oder du selbst) in 10 Sekunden weiß, woran gerade
 gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 
-**Zuletzt aktualisiert:** nach der **Startseite / Spielauswahl** (Roadmap-Punkt erledigt; davor: Liquid-Glass-Redesign)
+**Zuletzt aktualisiert:** nach dem **Quizbrett-Redesign „Jackpot“** (Apple-Look, neue Schrift + Farben); davor: Startseite / Spielauswahl
 
 **Funktioniert gerade:**
-- ✅ **STARTSEITE / SPIELAUSWAHL (neu):** `/` bzw. `/index.html` (vorher führte `/` zum Moderator) mit `public/home/home.css` + `home.js`,
+- ✅ **SHOW HEISST JETZT „JACKPOT“ + QUIZBRETT IM APPLE-LOOK (neu):** Titel/Startseite/Moderator-Kopf = „Jackpot“
+  (Standard `logoText: 'JACKPOT'`, `meta.name: 'Jackpot'`; das Jackpot-Logo wird wie bisher in den Moderator-Einstellungen als PNG hochgeladen →
+  erscheint im Overlay oben Mitte und auf der Startseite). **Schrift Quizbrett:** Inter Display (SF-Pro-ähnlich), **lokal** in `public/fonts/`
+  (SemiBold/Bold/ExtraBold als .woff, Latin-Subset, OFL-Lizenz liegt bei), Variable `--font-quiz`; keine erzwungenen Großbuchstaben mehr
+  (Kategorien, „Runde 1“, „300 Punkte“, „Gewinner“ in Groß/Klein). Spy Master nutzt weiter `--font-display` (Outfit) und ist unverändert.
+  **Design Quizbrett** (neuer Block am Ende von `style.css`, „QUIZBRETT — Jackpot-Look“): Kacheln = dunkles Glas (`--q-base`) mit Farbschimmer,
+  Zahl in `<span class="cell-val">` mit Verlauf Weiß→Akzent (Größe bis 58 px), Kategorien = leuchtender Verlauf `--category-rgb`→`--category2-rgb`,
+  Frage-Karte mit Verlaufs-Lichtkante, Antwort als weiße Pille. `client.js` berechnet `--category2-rgb`/`--primary2-rgb` per Farbton-Drehung
+  (`hueShiftTriplet`). **Neue Standardfarben:** Brett `#6D5BFF` (Violett), Akzent/Glow `#FF4D8D` (Pink). Migration: Spielstände/Backups mit den
+  alten Standardfarben (#0b1f6b / #f5c518) werden einmalig umgestellt, eigene Farben bleiben; Marker `settings.paletteV = 2`. Server liefert `.woff`.
+- ✅ **STARTSEITE / SPIELAUSWAHL:** `/` bzw. `/index.html` (vorher führte `/` zum Moderator) mit `public/home/home.css` + `home.js`,
   Server-Teil als eigenes Modul `server-home.js` (in server.js: `require`, `defaultState().home`, `home.ensureHome(merged)` am Ende von
   `deepMergeDefaults`, `home.applyHomeAction()` ganz oben in `applyAction`, `key === 'home'` im `slimReplacer`, Route `GET /media/home/<id>?v=<imageVer>`).
   3 Hochkant-Kacheln (2:3, Liquid Glass, Maus-Neigung + Glanzpunkt): Quiz → `/moderator.html`, Beichten → `/games/beichten/moderator.html`,

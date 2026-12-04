@@ -142,18 +142,19 @@ function defaultEmojiPuzzles() {
 
 function defaultState() {
   return {
-    meta: { name: 'Neue Show', updatedAt: Date.now(), fresh: false },
+    meta: { name: 'Jackpot', updatedAt: Date.now(), fresh: false },
     settings: {
-      primaryColor: '#0b1f6b',
-      secondaryColor: '#f5c518',
+      primaryColor: '#6D5BFF',  // Brett-Farbe (Violett)
+      secondaryColor: '#FF4D8D',// Akzent (Pink)
       boardTextColor: '#ffffff',
       backgroundImage: '',
-      logoText: 'BEAT THE M',
+      logoText: 'JACKPOT',
       logoImage: '',            // dataURL eines hochgeladenen PNG-Logos (ersetzt den Text, falls gesetzt)
       showFacecams: true,
       showModeratorCam: true,   // Facecam-Fenster oben links für den Moderator
       glowEnabled: true,
-      glowColor: '#f5c518',
+      glowColor: '#FF4D8D',
+      paletteV: 2,              // Farbpalette v2 (Violett/Pink) – steuert die einmalige Migration alter Standardfarben
       glowBlur: 18,
       glowIntensity: 70,
       autoWinner: true,         // Gewinner-Animation automatisch nach der letzten Frage
@@ -310,6 +311,18 @@ function deepMergeDefaults(loaded) {
   });
   if (!J.boards.some(b => b.id === J.activeBoardId)) J.activeBoardId = J.boards[0].id;
   home.ensureHome(merged); // Startseiten-Kacheln absichern
+  // Farbpalette v2 (Jackpot): wer noch die alten Blau/Gold-Standardfarben hat, bekommt einmalig die neuen.
+  // Selbst gewählte Farben bleiben unangetastet; danach merkt sich paletteV, dass migriert wurde.
+  {
+    const st = merged.settings; const lc = v => String(v || '').toLowerCase();
+    if (!((loaded.settings || {}).paletteV)) { // Original prüfen – die Defaults bringen paletteV schon mit
+      if (lc(st.primaryColor) === '#0b1f6b') st.primaryColor = '#6D5BFF';
+      if (lc(st.secondaryColor) === '#f5c518') st.secondaryColor = '#FF4D8D';
+      if (lc(st.glowColor) === '#f5c518') st.glowColor = '#FF4D8D';
+      if (lc(st.categoryColor) === '#0b1f6b') st.categoryColor = '';
+      st.paletteV = 2;
+    }
+  }
   return merged;
 }
 
@@ -1141,6 +1154,9 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
   '.ico': 'image/x-icon'
 };
 
@@ -1348,7 +1364,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log('==========================================');
-  console.log(' Beat the M — Gameshow-Plattform läuft!');
+  console.log(' Jackpot (Beat the M) — Gameshow-Plattform läuft!');
   console.log(` Moderator:  http://localhost:${PORT}/moderator.html`);
   console.log(` Overlay:    http://localhost:${PORT}/overlay.html`);
   console.log(` Moderator-Passwort: ${MOD_PASSWORD}`);

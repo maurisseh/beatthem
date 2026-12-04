@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
 
 /* =====================================================================
-   BEAT THE M — Design-System „Liquid Glass“
+   JACKPOT (Beat the M) — Design-System „Liquid Glass“
    Milchglas-Flächen, feine Lichtkanten (Specular), weiche Schatten, große Rundungen.
    Hinweis zu OBS: Der Overlay-Hintergrund ist transparent. Echtes Backdrop-Blur sieht man deshalb nur,
    wenn ein Hintergrundbild gesetzt ist – die Glas-Optik entsteht daher vor allem aus Verläufen,
@@ -9,15 +9,15 @@
    Farben kommen als RGB-Tripel (--primary-rgb usw.), die client.js aus den Einstellungen setzt.
    ===================================================================== */
 :root {
-  --color-primary: #0b1f6b;
-  --color-secondary: #f5c518;
+  --color-primary: #6D5BFF;
+  --color-secondary: #FF4D8D;
   --color-text: #ffffff;
-  --color-category: #0b1f6b;
-  --primary-rgb: 11,31,107;
-  --secondary-rgb: 245,197,24;
-  --category-rgb: 11,31,107;
+  --color-category: #6D5BFF;
+  --primary-rgb: 109,91,255;
+  --secondary-rgb: 255,77,141;
+  --category-rgb: 109,91,255;
   --radius: 22px;
-  --glow-color: 245,197,24;
+  --glow-color: 255,77,141;
   --glow-blur: 18px;
   --glow-alpha: 0.7;
   --font-display: 'Outfit', 'Inter', system-ui, sans-serif;
@@ -307,4 +307,157 @@ body.no-glow .stage-avatar { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 8
   background: linear-gradient(165deg, rgba(255,255,255,.09), rgba(255,255,255,.03));
   border: 1px solid var(--line); border-radius: 22px;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 12px 34px rgba(0,0,0,.3);
+}
+
+/* =====================================================================
+   QUIZBRETT — „Jackpot“-Look (Apple-Stil)
+   Dunkles Milchglas als Kachelgrund (liest sich über JEDEM Stream-Hintergrund),
+   leuchtende Verlaufs-Kategorien, Schrift Inter Display (SF-Pro-ähnlich) in Groß/Klein.
+   Schriften liegen lokal in /fonts (kein Google nötig, funktioniert auch offline in OBS).
+   Gilt für Quizbrett 16:9 + 9:16 und die Brett-Vorschau im Moderator — Spy Master bleibt unverändert.
+   ===================================================================== */
+@font-face { font-family: 'Inter Display'; src: url('/fonts/InterDisplay-SemiBold.woff') format('woff'); font-weight: 600; font-display: block; }
+@font-face { font-family: 'Inter Display'; src: url('/fonts/InterDisplay-Bold.woff') format('woff'); font-weight: 700; font-display: block; }
+@font-face { font-family: 'Inter Display'; src: url('/fonts/InterDisplay-ExtraBold.woff') format('woff'); font-weight: 800; font-display: block; }
+
+:root {
+  --font-quiz: 'Inter Display', 'SF Pro Display', -apple-system, 'Inter', system-ui, sans-serif;
+  --category2-rgb: 255,77,141;   /* zweite Verlaufsfarbe der Kategorie (setzt client.js) */
+  --primary2-rgb: 255,77,141;    /* zweite Verlaufsfarbe des Bretts (setzt client.js) */
+  --q-ink: #ffffff;
+  --q-dim: rgba(235,235,245,.6); /* Apple „secondaryLabel“ */
+  --q-base: 16,14,28;            /* dunkles Glas (RGB) */
+}
+
+/* ---- Kategorie: leuchtender Verlauf, Groß/Klein, enge Laufweite ---- */
+.cat-header {
+  font-family: var(--font-quiz); font-weight: 700; text-transform: none;
+  letter-spacing: -.02em; line-height: 1.08;
+  color: #fff;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.34), rgba(255,255,255,0) 55%),
+    linear-gradient(125deg, rgb(var(--category-rgb)) 0%, rgb(var(--category2-rgb)) 100%);
+  border: 0;
+  border-radius: 22px;
+  text-shadow: 0 1px 2px rgba(0,0,0,.25);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.55),
+    inset 0 0 0 1px rgba(255,255,255,.18),
+    inset 0 -10px 22px rgba(0,0,0,.14),
+    0 14px 30px -10px rgba(var(--category-rgb), .75),
+    0 0 var(--glow-blur) rgba(var(--glow-color), calc(var(--glow-alpha) * .35));
+  animation: none;
+}
+
+/* ---- Frage-Kachel: dunkles Glas mit feiner Lichtkante, Zahl mit Verlauf ---- */
+.cell {
+  font-family: var(--font-quiz); font-weight: 800;
+  letter-spacing: -.035em; font-variant-numeric: tabular-nums;
+  color: #fff;
+  background:
+    radial-gradient(130% 120% at 0% 0%, rgba(var(--primary-rgb), .42) 0%, rgba(var(--primary-rgb), 0) 60%),
+    radial-gradient(120% 120% at 100% 100%, rgba(var(--primary2-rgb), .12) 0%, rgba(var(--primary2-rgb), 0) 60%),
+    linear-gradient(180deg, rgba(var(--q-base), .80), rgba(var(--q-base), .88));
+  border: 0;
+  border-radius: 22px;
+  text-shadow: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.30),
+    inset 0 0 0 1px rgba(255,255,255,.10),
+    0 12px 28px -12px rgba(0,0,0,.7),
+    0 0 var(--glow-blur) rgba(var(--glow-color), calc(var(--glow-alpha) * .22));
+  animation: none;
+}
+/* Zahl: Weiß → Akzent (fällt auf älteren Browsern auf reines Weiß zurück) */
+.cell > .cell-val {
+  display: inline-block; line-height: 1;
+  background: linear-gradient(180deg, #ffffff 25%, rgb(var(--secondary-rgb)) 135%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 14px rgba(var(--secondary-rgb), .45));
+}
+.cell.clickable:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 0 0 1px rgba(var(--secondary-rgb), .6), 0 16px 34px -10px rgba(var(--secondary-rgb), .55);
+}
+
+/* Beantwortet: fast unsichtbares Glas, Zahl leise durchgestrichen */
+.cell.answered {
+  -webkit-text-fill-color: currentColor;
+  color: rgba(235,235,245,.22);
+  background: linear-gradient(180deg, rgba(var(--q-base), .42), rgba(var(--q-base), .50));
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+  text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: rgba(235,235,245,.22);
+  filter: none;
+}
+.cell.answered > .cell-val { background: none; -webkit-text-fill-color: currentColor; filter: none; }
+
+body.no-glow .cat-header { box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.18), 0 12px 26px -12px rgba(0,0,0,.6); }
+body.no-glow .cell:not(.answered) { box-shadow: inset 0 1px 0 rgba(255,255,255,.30), inset 0 0 0 1px rgba(255,255,255,.10), 0 12px 28px -12px rgba(0,0,0,.7); }
+
+/* ---- Frage-Karte: großes dunkles Glas, Verlaufs-Lichtkante ---- */
+.question-card {
+  font-family: var(--font-quiz);
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgba(var(--primary-rgb), .45) 0%, rgba(var(--primary-rgb), 0) 55%),
+    radial-gradient(80% 120% at 100% 100%, rgba(var(--primary2-rgb), .30) 0%, rgba(var(--primary2-rgb), 0) 55%),
+    linear-gradient(180deg, rgba(var(--q-base), .86), rgba(var(--q-base), .92));
+  border: 0;
+  border-radius: 44px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.38),
+    inset 0 0 0 1px rgba(255,255,255,.12),
+    0 30px 70px -20px rgba(0,0,0,.8),
+    0 0 calc(var(--glow-blur) * 2) rgba(var(--glow-color), calc(var(--glow-alpha) * .35));
+  animation: none;
+}
+.question-card::before {
+  left: 0; right: 0; top: 0; height: 100%; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(115deg, rgba(var(--category-rgb), .9), rgba(var(--secondary-rgb), .9)) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  border: 2px solid transparent; opacity: .85;
+}
+.question-value {
+  font-family: var(--font-quiz); font-weight: 700; letter-spacing: -.01em; text-transform: none;
+  color: #fff; text-shadow: none;
+  background: linear-gradient(125deg, rgb(var(--category-rgb)), rgb(var(--category2-rgb)));
+  border: 0; padding: 6px 24px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 22px -8px rgba(var(--category-rgb), .8);
+}
+.question-text { font-family: var(--font-quiz); font-weight: 700; letter-spacing: -.022em; line-height: 1.18; text-shadow: none; }
+.answer-text {
+  font-family: var(--font-quiz); font-weight: 800; letter-spacing: -.02em; color: #111;
+  background: linear-gradient(180deg, #fff 0%, rgba(255,255,255,.86) 100%);
+  border: 0; border-radius: 999px; padding: 12px 38px;
+  box-shadow: 0 0 0 4px rgba(var(--secondary-rgb), .55), 0 12px 34px -6px rgba(var(--secondary-rgb), .8);
+  animation: answer-in .45s cubic-bezier(.2,1.4,.4,1) both;
+}
+@keyframes answer-in { from { transform: scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Timer-Ring im gleichen Stil */
+.q-timer { font-family: var(--font-quiz); font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+  background: conic-gradient(rgb(var(--secondary-rgb)) calc(var(--p) * 360deg), rgba(255,255,255,.12) 0);
+  box-shadow: 0 0 24px rgba(var(--secondary-rgb), .4); }
+.q-timer::before { background: rgba(var(--q-base), .96); }
+
+/* ---- Spieler-Schilder unten ---- */
+.stage-plate {
+  background: linear-gradient(180deg, rgba(var(--q-base), .82), rgba(var(--q-base), .9));
+  border: 0; border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 2px var(--player-color, rgba(255,255,255,.2)), 0 10px 24px -8px rgba(0,0,0,.7);
+}
+.stage-plate-name { font-family: var(--font-quiz); font-weight: 700; letter-spacing: -.015em; }
+.stage-plate-score { font-family: var(--font-quiz); font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: #fff; }
+.stage-avatar {
+  border: 0; border-radius: 30px;
+  background: linear-gradient(180deg, rgba(var(--q-base), .78), rgba(var(--q-base), .88));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 4px var(--player-color, rgba(255,255,255,.3)), 0 12px 28px -10px rgba(0,0,0,.75);
+}
+.stage-avatar-ph { font-family: var(--font-quiz); }
+.stage-slot.is-active .stage-plate { background: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 60%), var(--player-color, rgb(var(--secondary-rgb))); color: #0b0b12; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 10px 30px -6px var(--player-color); }
+.stage-slot.is-active .stage-plate-score { color: #0b0b12; }
+@keyframes avatar-flash {
+  from { box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 4px var(--player-color), 0 0 0 0 var(--player-color), 0 0 16px 2px var(--player-color); transform: scale(1); }
+  to   { box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 4px var(--player-color), 0 0 0 6px var(--player-color), 0 0 56px 16px var(--player-color); transform: scale(1.06); }
 }

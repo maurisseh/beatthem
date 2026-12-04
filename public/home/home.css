@@ -1,10 +1,13 @@
-/* Beat the M — Startseite / Spielauswahl im Liquid-Glass-Look
+/* Jackpot (Beat the M) — Startseite / Spielauswahl im Liquid-Glass-Look
    Komplett unter body.home-body gekapselt, beeinflusst keine anderen Seiten. */
 
+@font-face { font-family: 'Inter Display'; src: url('/fonts/InterDisplay-Bold.woff') format('woff'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Inter Display'; src: url('/fonts/InterDisplay-ExtraBold.woff') format('woff'); font-weight: 800; font-display: swap; }
+
 :root {
-  --accent: #f5c518;          /* wird aus settings.secondaryColor überschrieben */
-  --brand: #0b1f6b;           /* wird aus settings.primaryColor überschrieben */
-  --font-display: 'Outfit', 'Inter', system-ui, sans-serif;
+  --accent: #FF4D8D;          /* wird aus settings.secondaryColor überschrieben */
+  --brand: #6D5BFF;           /* wird aus settings.primaryColor überschrieben */
+  --font-display: 'Inter Display', 'SF Pro Display', -apple-system, 'Inter', system-ui, sans-serif;
   --font-body: 'Inter', system-ui, sans-serif;
   --tile-radius: 34px;
   --glass-edge: rgba(255, 255, 255, .34);
@@ -29,7 +32,7 @@ body.home-body {
   background: radial-gradient(120% 80% at 50% 0%, #161a4a 0%, #07081c 60%, #04040f 100%); }
 .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; animation: drift 22s ease-in-out infinite alternate; }
 .b1 { width: 46vw; height: 46vw; left: -10vw; top: -12vw; background: var(--brand); opacity: .75; }
-.b2 { width: 38vw; height: 38vw; right: -8vw; top: 10vh; background: #ff5f8f; animation-delay: -7s; opacity: .35; }
+.b2 { width: 38vw; height: 38vw; right: -8vw; top: 10vh; background: var(--accent); animation-delay: -7s; opacity: .35; }
 .b3 { width: 42vw; height: 42vw; left: 30vw; bottom: -22vw; background: #19d3c5; animation-delay: -13s; opacity: .3; }
 @keyframes drift {
   0%   { transform: translate(0, 0) scale(1); }
@@ -50,8 +53,8 @@ body.home-body {
   filter: drop-shadow(0 10px 30px rgba(0,0,0,.45)); }
 .home-title {
   margin: 0;
-  font-family: var(--font-display); font-weight: 900;
-  font-size: clamp(38px, 6vw, 76px); letter-spacing: .02em; line-height: 1;
+  font-family: var(--font-display); font-weight: 800;
+  font-size: clamp(44px, 7vw, 92px); letter-spacing: -.04em; line-height: 1;
   background: linear-gradient(180deg, #fff 30%, rgba(255,255,255,.62));
   -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 6px 24px rgba(0,0,0,.4));
@@ -69,7 +72,7 @@ body.home-body {
 
 .tile {
   --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 20%;
-  --t1: 245,197,24; --t2: 255,140,40;           /* Farbtöne der Kachel (RGB) */
+  --t1: 109,91,255; --t2: 255,77,141;           /* Farbtöne der Kachel (RGB) */
   position: relative; display: block;
   aspect-ratio: 2 / 3;
   border-radius: var(--tile-radius);
@@ -91,8 +94,8 @@ body.home-body {
 }
 @keyframes tile-in { from { opacity: 0; transform: translateY(26px) scale(.96); } }
 
-.tile--gold { --t1: 245,197,24;  --t2: 255,128,32; }
-.tile--rose { --t1: 255,79,139;  --t2: 157,92,255; }
+.tile--gold { --t1: 255,77,141;  --t2: 109,91,255; } /* Quiz: Pink/Violett wie das Quizbrett */
+.tile--rose { --t1: 100,210,255; --t2: 94,92,230; }   /* Beichten: Cyan/Indigo */
 .tile--spy  { --t1: 255,122,26;  --t2: 25,211,197; }
 
 .tile:hover, .tile:focus-visible {
@@ -159,7 +162,7 @@ body.home-body {
 .tile-kicker { display: inline-block; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px;
   letter-spacing: .14em; color: rgba(var(--t1), 1); font-weight: 700; }
 .tile-title { margin: 4px 0 2px; font-family: var(--font-display); font-weight: 800;
-  font-size: clamp(24px, 2.6vw, 38px); line-height: 1.02; letter-spacing: .005em;
+  font-size: clamp(24px, 2.6vw, 38px); line-height: 1.02; letter-spacing: -.03em;
   overflow-wrap: anywhere; text-shadow: 0 2px 16px rgba(0,0,0,.35); }
 .tile-sub { margin: 0; font-size: clamp(12px, 1.05vw, 15px); color: rgba(240,242,255,.78); font-weight: 500; }
 .tile-go { display: inline-flex; gap: 6px; align-items: center; margin-top: 12px;

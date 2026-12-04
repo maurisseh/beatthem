@@ -195,7 +195,7 @@ const Stage = (() => {
       if (!p) { sl.slot.classList.add('hidden'); return; }
       sl.slot.classList.remove('hidden');
       sl.slot.style.left = SLOT_X[layout[i]] + 'px';
-      sl.slot.style.setProperty('--player-color', p.color || '#f5c518');
+      sl.slot.style.setProperty('--player-color', p.color || '#FF4D8D');
       sl.slot.classList.toggle('is-active', p.id === activeId);
       sl.slot.classList.toggle('is-dimmed', someoneActive && p.id !== activeId);
 

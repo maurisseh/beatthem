@@ -67,7 +67,7 @@ function renderPlayers(state) {
   const p = players.find(x => x.id === state.activePlayerId);
   if (!p) { slot.classList.add('hidden'); return; } // niemand dran -> unten bleibt es leer
   slot.classList.remove('hidden');
-  slot.style.setProperty('--player-color', p.color || '#f5c518');
+  slot.style.setProperty('--player-color', p.color || '#FF4D8D');
   setImg(avatarImg, p.avatar || '');
   avatarPh.classList.toggle('hidden', !!p.avatar);
   plateName.textContent = p.name || '';
@@ -114,7 +114,7 @@ function renderMiddle(state) {
   card.style.setProperty('--qfs', fs + 'px');
   card.style.setProperty('--imgh', imgH + 'px');
   card.innerHTML = `
-    <div class="question-value">${q.value} PUNKTE</div>
+    <div class="question-value">${q.value} Punkte</div>
     ${jp.timer && jp.timer.visible ? `<div class="q-timer" id="q-timer">${formatTimer(timerSecondsLeft(jp.timer))}</div>` : ''}
     ${text ? `<div class="question-text">${escapeHtml(text)}</div>` : ''}
     ${hasImg ? `<img class="m-img" src="${questionImageUrl(q)}" alt="">` : ''}
@@ -144,7 +144,7 @@ function renderWinner(state) {
   winnerContent.innerHTML = '';
   const title = document.createElement('div');
   title.className = 'mw-title';
-  title.textContent = tie ? 'UNENTSCHIEDEN' : '🏆 GEWINNER 🏆';
+  title.textContent = tie ? 'Unentschieden' : '🏆 Gewinner';
   winnerContent.appendChild(title);
 
   const row = document.createElement('div');
@@ -183,14 +183,14 @@ function renderWinner(state) {
     name.textContent = p.name;
     const score = document.createElement('div');
     score.className = 'mw-score';
-    score.textContent = p.score + ' PUNKTE';
+    score.textContent = p.score + ' Punkte';
     card.append(wrap, name, score);
     row.appendChild(card);
   });
   winnerContent.appendChild(row);
 
   winnerEl.classList.add('show');
-  startConfetti([...winners.map(w => w.color), '#f5c518', '#ffffff', '#ffd966']);
+  startConfetti([...winners.map(w => w.color), '#FF4D8D', '#6D5BFF', '#ffffff', '#FFC2D9']);
 }
 
 function hideWinner() {

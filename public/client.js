@@ -25,11 +25,31 @@ function applyThemeColors(settings) {
   root.style.setProperty('--primary-rgb', hexToRgbTriplet(settings.primaryColor));
   root.style.setProperty('--secondary-rgb', hexToRgbTriplet(settings.secondaryColor));
   root.style.setProperty('--category-rgb', hexToRgbTriplet(settings.categoryColor || settings.primaryColor));
+  // Zweite Verlaufsfarbe (Quizbrett): gleiche Farbe, Farbton etwas weitergedreht → Apple-artiger Verlauf
+  root.style.setProperty('--category2-rgb', hueShiftTriplet(settings.categoryColor || settings.primaryColor, 42));
+  root.style.setProperty('--primary2-rgb', hueShiftTriplet(settings.primaryColor, 60));
+}
+
+// Dreht den Farbton einer Hex-Farbe um deg Grad und gibt ein RGB-Tripel zurück (für Verläufe ohne color-mix)
+function hueShiftTriplet(hex, deg) {
+  const [r, g, b] = hexToRgbTriplet(hex).split(',').map(n => Number(n) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  let h = 0, s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > .5 ? d / (2 - max - min) : d / (max + min);
+    h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+  }
+  h = (h + deg + 360) % 360;
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+  const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [r1, g1, b1].map(v => Math.round((v + m) * 255)).join(',');
 }
 
 function applyGlowSettings(settings) {
   const root = document.documentElement;
-  root.style.setProperty('--glow-color', hexToRgbTriplet(settings.glowColor || '#f5c518'));
+  root.style.setProperty('--glow-color', hexToRgbTriplet(settings.glowColor || '#FF4D8D'));
   root.style.setProperty('--glow-blur', (settings.glowBlur ?? 18) + 'px');
   root.style.setProperty('--glow-alpha', (settings.glowIntensity ?? 70) / 100);
   document.body.classList.toggle('no-glow', settings.glowEnabled === false);
@@ -37,7 +57,7 @@ function applyGlowSettings(settings) {
 
 function hexToRgbTriplet(hex) {
   const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
-  if (!m) return '245,197,24';
+  if (!m) return '255,77,141';
   return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)].join(',');
 }
 
