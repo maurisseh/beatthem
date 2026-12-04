@@ -67,6 +67,16 @@
     margin-top: 20px;
     flex-wrap: wrap;
   }
+  .timer-box { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:16px; padding:10px 14px; background:rgba(255,255,255,.04); border-radius:12px; }
+  .timer-display { font-family:'Bebas Neue',sans-serif; font-size:44px; min-width:90px; color:var(--color-secondary); }
+  .timer-display.low { color:#ff5a4d; }
+  .answer-btns { display:flex; gap:12px; flex-wrap:wrap; }
+  .answer-btns button { padding:16px 26px; font-size:18px; }
+  .answer-btns small { opacity:.8; font-weight:600; margin-left:6px; }
+  .btn-right { background:#1f9d55; color:#fff; }
+  .btn-wrong { background:#d63c2f; color:#fff; }
+  .btn-right:hover, .btn-wrong:hover { filter:brightness(1.12); }
+  .scorerow { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
   .assign-points {
     margin-top: 26px;
     background: rgba(0,0,0,.25);
@@ -306,6 +316,11 @@
     <h1>🎬 BEAT THE M — MODERATOR</h1>
     <div class="header-right">
       <div class="board-switch">
+        <span>Weitere Spiele:</span>
+        <a href="/games/seduction/moderator.html" target="_blank" style="color:#ed1b76;font-weight:700;">Social Seduction</a>
+        <a href="/games/beichten/moderator.html" target="_blank" style="color:#a9adcf;font-weight:700;">Beichten</a>
+      </div>
+      <div class="board-switch">
         <span>Live-Brett:</span>
         <select id="board-select" onchange="setActiveBoard(this.value)"></select>
       </div>
@@ -472,6 +487,8 @@
         <h3>Spielende</h3>
         <div class="field">
           <label><input type="checkbox" id="autoWinner" onchange="updateSetting('autoWinner', this.checked)"> Gewinner-Animation automatisch starten</label>
+          <label><input type="checkbox" id="wrongPenalty" onchange="updateSetting('wrongPenalty', this.checked)"> Falsche Antwort zieht Punkte ab</label>
+          <div id="backup-info" class="hint" style="margin-top:6px;">Browser-Backup: noch nicht erstellt</div>
           <div class="hint">Startet, sobald <b>jede befüllte Frage aller Bretter</b> abgehakt und die letzte geschlossen ist (leere Fragen/Bretter zählen nicht mit).
             Der Gewinner (meiste Punkte, bei Gleichstand alle Punktbesten) wird groß im Overlay gezeigt.
             Manuell geht es jederzeit über den Knopf im Tab „Spielbrett“.</div>

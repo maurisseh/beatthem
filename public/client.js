@@ -37,7 +37,21 @@ function hexToRgbTriplet(hex) {
   return [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)].join(',');
 }
 
-function connectLiveState(onState) {
+// Abweichung zwischen Server- und Browser-Uhr (damit der Timer überall gleich läuft)
+let clockOffset = 0;
+function trackClock(state) { if (state && state.serverNow) clockOffset = state.serverNow - Date.now(); return state; }
+
+// verbleibende Sekunden (aufgerundet) des Fragen-Timers
+function timerSecondsLeft(timer) {
+  if (!timer) return 0;
+  let ms = timer.remainingMs;
+  if (timer.running) ms = Math.max(0, timer.remainingMs - (Date.now() + clockOffset - timer.startedAt));
+  return Math.ceil(ms / 1000);
+}
+function formatTimer(sec) { return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+
+function connectLiveState(rawOnState) {
+  const onState = (s) => rawOnState(trackClock(s));
   // initial fetch, dann SSE-Stream für Live-Updates
   fetch('/api/state').then(r => r.json()).then(onState);
 

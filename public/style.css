@@ -406,6 +406,23 @@ body.no-glow .facecam-frame {
 
 body.no-glow .stage-avatar { box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 
+/* ---- Fragen-Timer (Overlays) ---- */
+.q-timer {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 64px;
+  line-height: 1;
+  color: var(--color-secondary);
+  background: rgba(10, 12, 30, .6);
+  border: 3px solid var(--color-secondary);
+  border-radius: 14px;
+  padding: 4px 22px;
+  min-width: 130px;
+  text-align: center;
+}
+.q-timer.low { color: #ff5a4d; border-color: #ff5a4d; animation: timer-pulse .5s ease-in-out infinite alternate; }
+.q-timer.zero { animation: none; opacity: .85; }
+@keyframes timer-pulse { from { transform: scale(1); } to { transform: scale(1.12); } }
+
 /* ---- Weichzeichnen (Board hinter einer offenen Frage) ---- */
 .stage-blur {
   filter: blur(10px) brightness(.7);

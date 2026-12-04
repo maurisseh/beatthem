@@ -48,6 +48,7 @@ function startApp() {
   document.getElementById('app-root').classList.remove('hidden');
   connectLiveState((state) => {
     lastState = state;
+    autoBackupTick(state);
     applyThemeColors(state.settings);
     applyGlowSettings(state.settings);
     renderBoardSelect(state);
@@ -60,10 +61,80 @@ function startApp() {
 
 checkExistingLogin();
 
+// ---------------- Automatisches Backup im Browser (gegen Render-Neustarts) ----------------
+// Der Moderator-Browser legt alle paar Sekunden nach einer Änderung eine Kopie des Spielstands
+// (inkl. Bilder) in IndexedDB ab. Startet der Server leer (Render hat ihn schlafen gelegt und die
+// Dateien gelöscht), spielt dieser Browser die Kopie automatisch zurück.
+const BACKUP_DB = 'beat-the-m-backup';
+function idb() {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open(BACKUP_DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idb();
+  return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(key); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+}
+async function idbSet(key, val) {
+  const db = await idb();
+  return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(val, key); t.oncomplete = () => res(); t.onerror = () => rej(t.error); });
+}
+
+let backupTimer = null, restoring = false, lastBackupAt = 0;
+function showBanner(text, color) {
+  let b = document.getElementById('mod-banner');
+  if (!b) {
+    b = document.createElement('div');
+    b.id = 'mod-banner';
+    b.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;padding:10px 18px;border-radius:10px;font-weight:700;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:90vw;';
+    document.body.appendChild(b);
+  }
+  b.style.background = color || '#1f8a4c'; b.style.color = '#fff';
+  b.textContent = text;
+  clearTimeout(b._t); b._t = setTimeout(() => b.remove(), 9000);
+}
+
+async function autoBackupTick(state) {
+  try {
+    if (state.meta && state.meta.fresh) {
+      if (restoring) return;
+      const saved = await idbGet('latest');
+      if (saved && saved.data) {
+        restoring = true;
+        showBanner('Server war leer (neu gestartet) – stelle deinen Spielstand aus dem Browser-Backup wieder her …', '#c27c0e');
+        await sendAction('IMPORT_STATE', saved.data);
+        showBanner('✓ Spielstand wiederhergestellt (Backup vom ' + new Date(saved.at).toLocaleString('de-DE') + ')');
+        restoring = false;
+      } else {
+        showBanner('Der Server hat keinen gespeicherten Spielstand. Tipp: Backup-Datei im Tab Einstellungen einspielen.', '#c0392b');
+      }
+      return;
+    }
+    // Sicherung 8 s nach der letzten Änderung (höchstens alle 8 s)
+    clearTimeout(backupTimer);
+    backupTimer = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/state?full=1', { headers: { 'x-auth-token': localStorage.getItem('modToken') || '' } });
+        if (!res.ok) return;
+        const full = await res.json();
+        if (!full.meta || full.meta.fresh) return;
+        delete full.serverNow;
+        await idbSet('latest', { at: Date.now(), data: full });
+        lastBackupAt = Date.now();
+        const el = document.getElementById('backup-info');
+        if (el) el.textContent = 'Browser-Backup: ' + new Date(lastBackupAt).toLocaleTimeString('de-DE');
+      } catch (e) { /* IndexedDB evtl. gesperrt (privates Fenster) */ }
+    }, 8000);
+  } catch (e) { restoring = false; }
+}
+
 // ---------------- Backup Export/Import ----------------
 
 async function exportState() {
-  const res = await fetch('/api/state?full=1'); // inkl. Bilder
+  const res = await fetch('/api/state?full=1', { headers: { 'x-auth-token': localStorage.getItem('modToken') || '' } }); // inkl. Bilder (nur mit Login)
   const state = await res.json();
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -177,7 +248,7 @@ function renderBoardTab(state) {
       <div class="assign-points" id="assign-points"></div>
     `;
     area.appendChild(panel);
-    renderAssignPoints(state, q.value);
+    renderAnswerControls(state, q);
     return;
   }
 
@@ -214,21 +285,61 @@ function renderBoardTab(state) {
   area.appendChild(wrap);
 }
 
-function renderAssignPoints(state, questionValue) {
+function renderAnswerControls(state, q) {
+  const jp = state.games.jeopardy;
   const el = document.getElementById('assign-points');
-  el.innerHTML = '<h3>Punkte vergeben</h3>';
-  state.players.forEach(p => {
-    const row = document.createElement('div');
-    row.className = 'assign-row';
-    row.innerHTML = `
-      <div class="name" style="color:${p.color}">${escapeHtml(p.name)}</div>
-      <button class="btn-secondary" onclick="sendAction('ADJUST_SCORE',{id:'${p.id}',delta:${questionValue}})">+${questionValue}</button>
-      <button class="btn-danger" onclick="sendAction('ADJUST_SCORE',{id:'${p.id}',delta:${-questionValue}})">−${questionValue}</button>
-      <span style="min-width:50px; text-align:center; font-family:'Bebas Neue'; font-size:18px; color:var(--color-secondary);">${p.score}</span>
-    `;
-    el.appendChild(row);
-  });
+  const tried = jp.triedIds || [];
+  const active = state.players.find(p => p.id === state.activePlayerId);
+  const left = state.players.filter(p => !tried.includes(p.id));
+  const penalty = state.settings.wrongPenalty !== false;
+  let html = '';
+
+  // ---- Timer ----
+  const t = jp.timer || {};
+  html += `<div class="timer-box">
+    <span class="timer-display" id="mod-timer">${formatTimer(timerSecondsLeft(t))}</span>
+    <label style="margin:0;">Sekunden</label>
+    <input type="number" id="timer-secs" min="1" max="3600" value="${t.duration || 30}" style="width:80px;" onchange="sendAction('TIMER_SET_DURATION',{seconds:this.value})">
+    <button class="btn-primary" onclick="sendAction('TIMER_START',{seconds:document.getElementById('timer-secs').value})">▶ Start</button>
+    ${t.running ? `<button class="btn-secondary" onclick="sendAction('TIMER_PAUSE')">⏸ Pause</button>`
+      : (t.visible && t.remainingMs > 0 ? `<button class="btn-secondary" onclick="sendAction('TIMER_RESUME')">⏵ Weiter</button>` : '')}
+    ${t.visible ? `<button class="btn-secondary" onclick="sendAction('TIMER_RESET')">✕ Ausblenden</button>` : ''}
+  </div>`;
+
+  if (!state.players.length) {
+    html += '<p class="hint">Keine Spieler angelegt (Tab „Spieler“).</p>';
+  } else if (active && !tried.includes(active.id)) {
+    // ---- Richtig / Falsch für den Spieler, der dran ist ----
+    html += `<h3>Dran: <span style="color:${active.color}">${escapeHtml(active.name)}</span></h3>
+      <div class="answer-btns">
+        <button class="btn-right" onclick="sendAction('ANSWER_CORRECT')">✔ ANTWORT RICHTIG <small>+${q.value}</small></button>
+        <button class="btn-wrong" onclick="sendAction('ANSWER_WRONG')">✘ ANTWORT FALSCH <small>${penalty ? '−' + q.value : '±0'}</small></button>
+      </div>`;
+  } else {
+    // ---- Nach "falsch": weitergeben (Klau) oder beenden ----
+    html += `<h3>${tried.length ? 'Falsch beantwortet – weitergeben?' : 'Niemand ist dran'}</h3><div class="answer-btns">`;
+    left.forEach(p => {
+      html += `<button class="turn-btn" style="--pc:${p.color}" onclick="sendAction('NEXT_ANSWERER',{id:'${p.id}'})">→ ${escapeHtml(p.name)}</button>`;
+    });
+    html += `<button class="btn-secondary" onclick="sendAction('END_QUESTION')">Niemand – Frage beenden</button></div>`;
+  }
+  html += `<div class="answer-btns" style="margin-top:10px;">
+    ${tried.length && active && !tried.includes(active.id) ? '' : ''}
+    ${tried.length || !active ? '' : `<button class="btn-secondary" onclick="sendAction('NEXT_ANSWERER')">Anderen Spieler drannehmen</button>`}
+  </div>`;
+  html += '<div class="scorerow">' + state.players.map(p => `<span class="score-chip" style="--player-color:${p.color}"><span class="score-name">${escapeHtml(p.name)}</span> <span class="score-value">${p.score}</span>${tried.includes(p.id) ? ' ✘' : ''}</span>`).join('') + '</div>';
+  el.innerHTML = html;
 }
+
+// Timer-Anzeige im Moderator läuft lokal weiter (Server schickt nur Start-Zeitpunkt)
+setInterval(() => {
+  const el = document.getElementById('mod-timer');
+  if (el && lastState) {
+    const sec = timerSecondsLeft(lastState.games.jeopardy.timer);
+    el.textContent = formatTimer(sec);
+    el.classList.toggle('low', sec <= 5 && lastState.games.jeopardy.timer.visible);
+  }
+}, 250);
 
 async function markAnsweredAndClose(boardId, catId, qId) {
   await sendAction('MARK_ANSWERED', { boardId, catId, qId, answered: true });
@@ -753,6 +864,7 @@ function renderSettingsTab(state) {
   document.getElementById('camFrameWidth').value = s.camFrameWidth || 16;
   document.getElementById('camFrameWidthVal').textContent = s.camFrameWidth || 16;
   document.getElementById('autoWinner').checked = s.autoWinner !== false;
+  document.getElementById('wrongPenalty').checked = s.wrongPenalty !== false;
   const logoPrev = document.getElementById('logo-preview');
   logoPrev.innerHTML = s.logoImage
     ? `<img src="${escapeAttr(s.logoImage)}" alt="">`
@@ -798,7 +910,7 @@ function onBgFile(event) {
 
 function renderTurnBar(state) {
   const bar = document.getElementById('turn-bar');
-  bar.innerHTML = '<span class="turn-label">Wer ist dran?</span>';
+  bar.innerHTML = '<span class="turn-label">Dran (wechselt automatisch):</span>';
   state.players.forEach(p => {
     const btn = document.createElement('button');
     const isActive = state.activePlayerId === p.id;

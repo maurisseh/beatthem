@@ -11,9 +11,38 @@ Dieser Block wird am Ende jeder Arbeits-Session aktualisiert. Er ist dafür da,
 dass ein neuer Claude-Chat (oder du selbst) in 10 Sekunden weiß, woran gerade
 gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 
-**Zuletzt aktualisiert:** nach Kategorie-Schrift/-Farbe + einstellbarer Facecam-Kontur
+**Zuletzt aktualisiert:** nach Persistenz-Fix (Auto-Backup/Restore, 30-Tage-Login), automatischer Spielerreihenfolge, Richtig/Falsch-Knöpfen und Fragen-Timer
 
 **Funktioniert gerade:**
+- ✅ **SPY MASTER** (Social-Seduction-Game, „2 Wahrheiten + 1 Lüge“, Best of 3), Modul in `public/games/seduction/`
+  (Ordnername bleibt, Spielname ist im Admin änderbar): **Admin** `/games/seduction/admin.html` (Spieler, Agenten-Charakter,
+  Nummer, pro Spieler 3 Runden × 3 Karten, eine als Lüge markieren), **Live-Steuerung** `/games/seduction/moderator.html`,
+  **Overlay** `/games/seduction/overlay.html` (1920×1080, Agenten-Look, Orange = links, Teal = rechts, Logo + Facecam wie Hauptspiel).
+  Ablauf: Karten erscheinen verdeckt („Wahrheit 1/2/3“, Hochformat 5:7, Flip-Animation) → Moderator deckt alle 6 auf →
+  Spiel läuft (Spieler 1 fragt zuerst, Starter wechselt je Runde; „Frage gestellt“ = nächster Spieler) → Buzzer (zwei rote Punkte,
+  Spiel pausiert, Sound) → Moderator klickt die genannte Karte des Gegners → Stempel WAHR/LÜGE + Punkte. Punkte pro richtigem Tipp =
+  Höchstpunkte (10) − eigene bereits gestellte Fragen; Standard 5 Fragen/Spieler/Runde. Falscher Tipp: Karte zeigt „WAHR“, optional
+  Minuspunkte; sind 2 Wahrheiten entlarvt, wird die Lüge automatisch aufgelöst. Sind beide Lügen gefunden → Runde endet, „Runde auflösen“
+  deckt alles auf. Nach Runde 3: Endstand mit Sieger. **Geheimnisschutz:** die Lösung (Lüge-Flags, nicht aufgedeckte Texte) steht nie im
+  öffentlichen State; Moderator/Admin holen sie über `GET /api/spy` (Login). `GET /api/state?full=1` braucht jetzt ebenfalls Login.
+  State `games.seduction` (version 2): `leftId, rightId, numbers, facts{playerId:[3 Runden][3 Karten{text,lie}]}, settings, phase
+  (lobby|flip|play|roundEnd|final), round, flipped, verdict, starter, turn, asked, found, scores, buzz, last`.
+  Actions: `SPY_SET_TITLE, SPY_SET_PLAYERS, SPY_SET_NUMBER, SPY_SET_CARD, SPY_SET_LIE, SPY_SET_SETTINGS, SPY_START_ROUND, SPY_FLIP,
+  SPY_NEXT_TURN, SPY_SET_TURN, SPY_ADJUST_ASKED, SPY_BUZZ, SPY_CANCEL_BUZZ, SPY_GUESS, SPY_END_ROUND, SPY_NEXT_ROUND,
+  SPY_ADJUST_SCORE, SPY_RESET`. Noch offen: 9:16-Variante, Zuschauer-Abstimmung.
+- ✅ **Persistenz gegen Render-Neustarts:** Der Moderator-Browser legt automatisch (8 s nach jeder
+  Änderung) ein Voll-Backup in IndexedDB ab. Startet der Server leer (`meta.fresh = true`), spielt der
+  Browser es beim nächsten Öffnen der Moderator-Seite selbst zurück (grünes Banner). Logins sind
+  HMAC-signierte Tokens (30 Tage) und überleben Neustarts. `DATA_DIR` (Env) erlaubt eine Render-Disk,
+  `/api/health` ist für einen Uptime-Ping gedacht, SSE hat einen Heartbeat.
+- ✅ **Automatische Reihenfolge:** Beim Öffnen der ersten Frage ist Spieler 1 dran; nach jeder
+  abgeschlossenen Frage (`ANSWER_CORRECT` / `END_QUESTION`) rückt `activePlayerId` zum nächsten Spieler
+  der Liste. Manuelles Umschalten bleibt möglich („Dran“-Leiste).
+- ✅ **ANTWORT RICHTIG / FALSCH** statt ±Punkte: Richtig = Punkte an den Spieler, der dran ist, Frage
+  abgehakt + geschlossen, nächster Spieler. Falsch = optional Minuspunkte (Einstellung `wrongPenalty`),
+  Spieler wird in `jeopardy.triedIds` vermerkt, danach „→ Spielername“ (Klau) oder „Niemand – Frage beenden“.
+- ✅ **Fragen-Timer** (`jeopardy.timer`): Dauer einstellbar, Start/Pause/Weiter/Ausblenden im Moderator,
+  Anzeige in beiden Overlays (16:9 + 9:16), per Server-Zeitstempel synchron (`serverNow` im State).
 - ✅ Server (`server.js`) mit modularem State-Schema, inkl. `players[].avatar`,
   `activePlayerId` und Action `SET_ACTIVE_PLAYER`
 - ✅ **Neues Overlay-Layout im Hauptspiel** (`overlay.html`/`overlay.js` nutzen
@@ -423,6 +452,12 @@ Header `x-auth-token` mit.
 | `REMOVE_PLAYER` | `{ id }` |
 | `UPDATE_PLAYER` | `{ id, name?, color?, side? }` |
 | `ADJUST_SCORE` | `{ id, delta }` (relativ, z. B. `+100`) |
+| `ANSWER_CORRECT` | – (Punkte an aktiven Spieler, Frage abhaken+schließen, nächster Spieler) |
+| `ANSWER_WRONG` | – (ggf. Minuspunkte, aktiver Spieler → `triedIds`, Timer zurück) |
+| `NEXT_ANSWERER` | `{ id? }` (nächsten noch nicht versuchten Spieler drannehmen) |
+| `END_QUESTION` | – (niemand antwortet: abhaken, schließen, nächster Spieler) |
+| `TIMER_START` / `TIMER_PAUSE` / `TIMER_RESUME` / `TIMER_RESET` | `TIMER_START: { seconds? }` |
+| `TIMER_SET_DURATION` | `{ seconds }` |
 | `SET_SCORE` | `{ id, value }` (absolut) |
 | `RESET_SCORES` | – (alle Spieler auf 0) |
 
@@ -592,7 +627,8 @@ Keine Installation von Paketen nötig. Standardmäßig auf Port 3000
 | Variable | Zweck | Standard |
 |---|---|---|
 | `PORT` | HTTP-Port des Servers | `3000` |
-| `MOD_PASSWORD` | Passwort für die Moderator-Ansicht | `admin123` (unsicher — für Online-Betrieb unbedingt setzen!) |
+| `MOD_PASSWORD` | Passwort für die Moderator-Ansicht (aus ihm wird auch der Token-Schlüssel abgeleitet) | `admin123` (unsicher — für Online-Betrieb unbedingt setzen!) |
+| `DATA_DIR` | Ordner für `state.json` + Shows, z. B. Mount-Pfad einer Render-Disk (`/var/data`) | `./data` |
 
 ### Online-Hosting (aktuell z. B. auf Render)
 Damit auch entfernte Kolleg:innen moderieren können, läuft die App bereits
@@ -604,7 +640,10 @@ Wichtige Punkte dabei:
   geht der Inhalt von `data/` (lokale Festplatte) verloren, sofern kein
   persistentes Volume gebucht ist. Deshalb existiert die
   Export/Import-Backup-Funktion in den Moderator-Einstellungen sowie die
-  Mehrfach-Show-API (`/api/shows/*`) auf dem Server.
+  Mehrfach-Show-API (`/api/shows/*`) auf dem Server. **Neu:** Auto-Backup im
+  Moderator-Browser (siehe SESSION-ÜBERGABE). Sicher dauerhaft: Render-Disk +
+  `DATA_DIR`, und/oder einen Uptime-Dienst auf `/api/health` pingen lassen.
+  Das Backup liegt im Browser, in dem moderiert wird — also dort zuerst öffnen.
 
 ### Datenpersistenz — wichtige Einschränkung
 Alle Daten (Fragen, Bilder, Sounds als Base64 in JSON) liegen als **Dateien

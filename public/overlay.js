@@ -8,6 +8,17 @@ let confettiRaf = null;
 
 initStage();
 connectLiveState(renderOverlay);
+
+// Timer läuft lokal weiter (Start-Zeitpunkt kommt vom Server) – kein Neuaufbau nötig
+setInterval(() => {
+  const el = document.getElementById('q-timer');
+  if (!el || !lastState) return;
+  const t = lastState.games.jeopardy.timer;
+  const sec = timerSecondsLeft(t);
+  el.textContent = formatTimer(sec);
+  el.classList.toggle('low', sec <= 5);
+  el.classList.toggle('zero', sec === 0);
+}, 200);
 // Sobald die Webschrift (Bebas Neue) geladen ist, Kategorien noch einmal exakt einpassen
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (lastState) renderOverlay(lastState); });
 setupStageScaling();
@@ -164,6 +175,7 @@ function renderQuestion(state) {
   card.className = 'question-card question-overlay';
   card.innerHTML = `
     <div class="question-value">${q.value} PUNKTE</div>
+    ${jp.timer && jp.timer.visible ? `<div class="q-timer" id="q-timer">${formatTimer(timerSecondsLeft(jp.timer))}</div>` : ''}
     ${q.question ? `<div class="question-text">${escapeHtml(q.question)}</div>` : ''}
     ${q.mediaType === 'image' ? `<img class="question-img" src="${questionImageUrl(q)}" alt="">` : ''}
     ${!q.question && q.mediaType !== 'image' ? '<div class="question-text">(Keine Frage hinterlegt)</div>' : ''}

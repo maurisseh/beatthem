@@ -115,6 +115,7 @@ function renderMiddle(state) {
   card.style.setProperty('--imgh', imgH + 'px');
   card.innerHTML = `
     <div class="question-value">${q.value} PUNKTE</div>
+    ${jp.timer && jp.timer.visible ? `<div class="q-timer" id="q-timer">${formatTimer(timerSecondsLeft(jp.timer))}</div>` : ''}
     ${text ? `<div class="question-text">${escapeHtml(text)}</div>` : ''}
     ${hasImg ? `<img class="m-img" src="${questionImageUrl(q)}" alt="">` : ''}
     ${!text && !hasImg ? '<div class="question-text">(Keine Frage hinterlegt)</div>' : ''}
@@ -256,4 +257,13 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
-connectLiveState(render);
+connectLiveState((s) => { lastState = s; render(s); });
+
+setInterval(() => {
+  const el = document.getElementById('q-timer');
+  if (!el || !lastState) return;
+  const sec = timerSecondsLeft(lastState.games.jeopardy.timer);
+  el.textContent = formatTimer(sec);
+  el.classList.toggle('low', sec <= 5);
+  el.classList.toggle('zero', sec === 0);
+}, 200);

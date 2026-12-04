@@ -9,7 +9,8 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const DATA_DIR = path.join(__dirname, 'data');
+// Mit einer persistenten Disk (z. B. Render) hier den Mount-Pfad setzen: DATA_DIR=/var/data
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
 const SHOWS_DIR = path.join(DATA_DIR, 'shows');
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 
@@ -19,11 +20,24 @@ if (!process.env.MOD_PASSWORD) {
   console.log('   Für den Online-Betrieb unbedingt die Umgebungsvariable MOD_PASSWORD setzen!');
 }
 
-let validTokens = new Set();
-function isAuthed(req) {
-  const token = req.headers['x-auth-token'];
-  return !!token && validTokens.has(token);
+// Tokens sind signiert (HMAC mit einem aus MOD_PASSWORD abgeleiteten Schlüssel) und 30 Tage gültig.
+// Dadurch bleibt man auch nach einem Server-Neustart angemeldet (kein Arbeitsspeicher nötig).
+const TOKEN_SECRET = crypto.createHash('sha256').update('beat-the-m|' + MOD_PASSWORD).digest();
+const TOKEN_TTL_MS = 30 * 24 * 3600 * 1000;
+function signPayload(payload) { return crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url'); }
+function makeToken() {
+  const payload = Buffer.from(JSON.stringify({ exp: Date.now() + TOKEN_TTL_MS, n: crypto.randomBytes(6).toString('hex') })).toString('base64url');
+  return payload + '.' + signPayload(payload);
 }
+function verifyToken(token) {
+  if (typeof token !== 'string') return false;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return false;
+  const a = Buffer.from(sig), b = Buffer.from(signPayload(payload));
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+  try { return Date.now() < JSON.parse(Buffer.from(payload, 'base64url').toString()).exp; } catch (e) { return false; }
+}
+function isAuthed(req) { return verifyToken(req.headers['x-auth-token']); }
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(SHOWS_DIR)) fs.mkdirSync(SHOWS_DIR, { recursive: true });
@@ -58,6 +72,32 @@ function makeBoard(name, values, categoryCount) {
   return { id: uid(), name, values: values.slice(), categories: cats };
 }
 
+// ---- SPY MASTER (Social-Seduction-Game: 2 Wahrheiten + 1 Lüge, Best of 3) ----
+// Aus Sicherheitsgründen steht die Lösung (welche Karte die Lüge ist) NUR im Server-State.
+// Overlay/öffentlicher State bekommen über publicSpy() nur das, was schon aufgedeckt wurde.
+const SPY_ROUNDS = 3;
+function emptySpyCards() { return [0, 1, 2].map(() => ({ text: '', lie: false })); }
+function defaultSpy() {
+  return {
+    version: 2,
+    title: 'SPY MASTER',
+    leftId: null, rightId: null,          // Spieler links (Orange) / rechts (Teal) – IDs aus state.players
+    numbers: {},                          // playerId -> Agentennummer, z. B. "456"
+    facts: {},                            // playerId -> [Runde1[3 Karten], Runde2[3], Runde3[3]], Karte = { text, lie }
+    settings: { questionsPerPlayer: 5, maxPoints: 10, wrongPenalty: 0 },
+    phase: 'lobby',                       // lobby | flip | play | roundEnd | final
+    round: 0,                             // 0-basiert: aktuelle Runde
+    flipped: { left: [false, false, false], right: [false, false, false] },
+    verdict: { left: [null, null, null], right: [null, null, null] }, // null | 'truth' | 'lie' (nur wenn aufgedeckt)
+    starter: 'left', turn: 'left',        // wer die Runde beginnt / wer gerade fragen darf
+    asked: { left: 0, right: 0 },         // gestellte Fragen in dieser Runde
+    found: { left: false, right: false }, // Lüge auf der Seite X wurde gefunden/aufgelöst
+    scores: {},                           // playerId -> Punkte (gesamtes Spiel)
+    buzz: null,                           // { side, ts } – wer hat gebuzzert (Spiel pausiert)
+    last: null                            // { ts, guesser, cardSide, index, correct, points } – letztes Ergebnis (Einblendung)
+  };
+}
+
 function defaultJeopardy() {
   const boards = [
     makeBoard('Runde 1', [100, 200, 300, 400, 500], 6),
@@ -69,7 +109,9 @@ function defaultJeopardy() {
     activeQuestion: null,         // { boardId, catId, qId }
     showAnswer: false,
     winnerShown: false,           // Gewinner-Animation im Overlay aktiv?
-    winnerTs: 0                   // Zeitstempel, damit die Animation bei erneutem Start neu läuft
+    winnerTs: 0,                  // Zeitstempel, damit die Animation bei erneutem Start neu läuft
+    triedIds: [],                 // Spieler, die bei der offenen Frage schon falsch geantwortet haben
+    timer: { duration: 30, remainingMs: 30000, startedAt: 0, running: false, visible: false }
   };
 }
 
@@ -91,7 +133,7 @@ function defaultEmojiPuzzles() {
 
 function defaultState() {
   return {
-    meta: { name: 'Neue Show', updatedAt: Date.now() },
+    meta: { name: 'Neue Show', updatedAt: Date.now(), fresh: false },
     settings: {
       primaryColor: '#0b1f6b',
       secondaryColor: '#f5c518',
@@ -108,6 +150,7 @@ function defaultState() {
       autoWinner: true,         // Gewinner-Animation automatisch nach der letzten Frage
       categoryColor: '',        // Hintergrundfarbe der Kategorie-Kopfzeilen ('' = wie primaryColor)
       camFrameColor: '',        // Farbe der Facecam-Kontur ('' = wie secondaryColor)
+      wrongPenalty: true,       // Falsche Antwort zieht Punkte ab
       camFrameWidth: 16         // Dicke der Facecam-Kontur in px (wächst nach außen, Kamera-Innenfläche bleibt gleich)
     },
     activePlayerId: null, // welcher Spieler gerade "dran" ist (Glow-Highlight)
@@ -123,7 +166,8 @@ function defaultState() {
         cards: defaultBeichtenCards(50), // { id, index, text }
         activeIndex: 0,   // 0-basiert: welche Beichte gerade im Viewer offen ist
         revealed: false   // ob der Text der aktuellen Beichte aufgedeckt ist
-      }
+      },
+      seduction: defaultSpy()
     },
     players: [
       { id: uid(), name: 'Spieler 1', score: 0, color: '#e74c3c', side: 'left', avatar: '' },
@@ -201,7 +245,8 @@ function deepMergeDefaults(loaded) {
     games: {
       jeopardy: { ...def.games.jeopardy, ...(loadedJeopardy || {}) },
       emoji: { ...def.games.emoji, ...((loaded.games || {}).emoji || {}) },
-      beichten: { ...def.games.beichten, ...((loaded.games || {}).beichten || {}) }
+      beichten: { ...def.games.beichten, ...((loaded.games || {}).beichten || {}) },
+      seduction: { ...def.games.seduction, ...((loaded.games || {}).seduction || {}) }
     },
     soundboard: { ...def.soundboard, ...(loaded.soundboard || {}) }
   };
@@ -217,9 +262,26 @@ function deepMergeDefaults(loaded) {
   }
   if (typeof merged.games.beichten.activeIndex !== 'number') merged.games.beichten.activeIndex = 0;
   merged.games.beichten.activeIndex = Math.max(0, Math.min(merged.games.beichten.activeIndex, merged.games.beichten.cards.length - 1));
+  // Spy Master absichern (alte Formate -> neues Schema; Spielerauswahl + Nummern bleiben erhalten)
+  {
+    const old = (loaded.games || {}).seduction || {}; // Original (nicht die mit Defaults aufgefüllte Kopie)
+    const fresh = defaultSpy();
+    if (old.version !== 2) {
+      fresh.leftId = old.leftId || null; fresh.rightId = old.rightId || null;
+      Object.entries(old.data || {}).forEach(([id, d]) => { if (d && d.number) fresh.numbers[id] = String(d.number).slice(0, 4); });
+      merged.games.seduction = fresh;
+    } else {
+      const m = { ...fresh, ...old };
+      m.settings = { ...fresh.settings, ...(old.settings || {}) };
+      ['flipped', 'verdict', 'asked', 'found'].forEach(k => { m[k] = { ...fresh[k], ...(old[k] || {}) }; });
+      merged.games.seduction = m;
+    }
+  }
   // Jeopardy-Bretter absichern (fehlende Felder ergänzen, Altlasten entfernen)
   const J = merged.games.jeopardy;
   delete J.round; delete J.round1; delete J.round2;
+  if (!Array.isArray(J.triedIds)) J.triedIds = [];
+  J.timer = { ...defaultJeopardy().timer, ...(J.timer || {}) };
   if (!Array.isArray(J.boards) || J.boards.length === 0) J.boards = defaultJeopardy().boards;
   J.boards.forEach((bd, i) => {
     if (!bd.id) bd.id = uid();
@@ -248,11 +310,16 @@ function loadState() {
     parsed = migrateOldState(parsed);
     return deepMergeDefaults(parsed);
   } catch (e) {
-    return defaultState();
+    // Kein (lesbarer) Spielstand auf der Festplatte, z. B. nach einem Neustart auf dem kostenlosen Render-Tarif.
+    // "fresh" = der Server startet bei null; der Moderator-Browser spielt dann automatisch seinen Backup ein.
+    const fresh = defaultState();
+    fresh.meta.fresh = true;
+    return fresh;
   }
 }
 
 function saveState() {
+  state.meta.fresh = false;
   state.meta.updatedAt = Date.now();
   fs.writeFile(STATE_FILE, JSON.stringify(state), () => {});
 }
@@ -272,6 +339,64 @@ function slugify(name) {
 function jp() { return state.games.jeopardy; }
 function em() { return state.games.emoji; }
 function bt() { return state.games.beichten; }
+function sd() { return state.games.seduction; }
+const otherSide = (side) => (side === 'left' ? 'right' : 'left');
+const sdPlayerId = (side) => (side === 'left' ? sd().leftId : sd().rightId);
+function sdHasPlayer(id) { return !!id && state.players.some(p => p.id === id); }
+function sdSide(v) { return v === 'left' || v === 'right' ? v : null; }
+function clampInt(v, lo, hi, dflt) { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt; }
+
+// Karten (Texte + Lüge-Markierung) eines Spielers für eine Runde – wird bei Bedarf angelegt
+function sdCards(id, round) {
+  const f = sd().facts;
+  if (!Array.isArray(f[id])) f[id] = [];
+  for (let r = 0; r < SPY_ROUNDS; r++) {
+    if (!Array.isArray(f[id][r])) f[id][r] = emptySpyCards();
+    for (let i = 0; i < 3; i++) if (!f[id][r][i]) f[id][r][i] = { text: '', lie: false };
+  }
+  return f[id][round];
+}
+// Wie viele Punkte ein Tipp JETZT wert ist: Höchstpunkte minus bereits gestellte eigene Fragen
+function sdPointsFor(side) { return Math.max(1, sd().settings.maxPoints - sd().asked[side]); }
+function sdAddScore(side, delta) {
+  const id = sdPlayerId(side); if (!id) return;
+  sd().scores[id] = (sd().scores[id] || 0) + delta;
+}
+function sdResetRound() {
+  const g = sd();
+  g.flipped = { left: [false, false, false], right: [false, false, false] };
+  g.verdict = { left: [null, null, null], right: [null, null, null] };
+  g.asked = { left: 0, right: 0 };
+  g.found = { left: false, right: false };
+  g.starter = g.round % 2 === 0 ? 'left' : 'right'; // Runde 1: Spieler 1 beginnt, Runde 2: Spieler 2, Runde 3: wieder Spieler 1
+  g.turn = g.starter;
+  g.buzz = null; g.last = null;
+}
+// Alle Karten der Runde aufdecken (inkl. Wahrheit/Lüge)
+function sdRevealAll() {
+  const g = sd();
+  ['left', 'right'].forEach(side => {
+    const id = sdPlayerId(side); const cards = id ? sdCards(id, g.round) : emptySpyCards();
+    cards.forEach((c, i) => { g.flipped[side][i] = true; g.verdict[side][i] = c.lie ? 'lie' : 'truth'; });
+    g.found[side] = true;
+  });
+  g.buzz = null;
+}
+
+// Öffentliche Sicht (Overlay / GET /api/state / SSE): ohne Lösung. Karteninhalt nur, wenn die Karte aufgedeckt ist.
+function publicSpy(g) {
+  if (!g || g.version !== 2) return g;
+  const cards = { left: [], right: [] };
+  ['left', 'right'].forEach(side => {
+    const id = side === 'left' ? g.leftId : g.rightId;
+    const real = id && Array.isArray(g.facts[id]) && Array.isArray(g.facts[id][g.round]) ? g.facts[id][g.round] : [];
+    for (let i = 0; i < 3; i++) cards[side].push({ text: g.flipped[side][i] && real[i] ? real[i].text : '' });
+  });
+  const { facts, ...rest } = g;
+  return { ...rest, cards };
+}
+// Vollständige Sicht für den eingeloggten Moderator/Admin
+function spyFullFor(g) { return g; }
 
 const MAX_CATEGORIES = 8;
 const MAX_ROWS = 8;
@@ -307,6 +432,8 @@ function closeActiveIfMissing() {
   if (aq && !findQuestion(aq.boardId, aq.catId, aq.qId)) {
     jp().activeQuestion = null;
     jp().showAnswer = false;
+    jp().triedIds = [];
+    if (jp().timer) { jp().timer.running = false; jp().timer.visible = false; jp().timer.remainingMs = jp().timer.duration * 1000; }
   }
 }
 
@@ -342,6 +469,36 @@ function maybeAutoWinner() {
   }
 }
 
+// ---- Timer / Spielerrotation ----
+function timerReset() {
+  const t = jp().timer;
+  t.running = false; t.visible = false; t.startedAt = 0; t.remainingMs = t.duration * 1000;
+}
+function clearQuestionRound() { jp().triedIds = []; timerReset(); }
+
+// nächster Spieler in der Reihenfolge der Spielerliste ist dran
+function advanceTurn() {
+  const ps = state.players;
+  if (!ps.length) { state.activePlayerId = null; return; }
+  const idx = ps.findIndex(p => p.id === state.activePlayerId);
+  state.activePlayerId = ps[(idx + 1) % ps.length].id;
+}
+
+// Frage ist erledigt: schließen, abhaken, nächster Spieler, ggf. Gewinner-Animation
+function finishQuestion(found) {
+  if (found) found.q.answered = true;
+  jp().activeQuestion = null;
+  jp().showAnswer = false;
+  clearQuestionRound();
+  advanceTurn();
+  maybeAutoWinner();
+}
+
+function currentQuestion() {
+  const aq = jp().activeQuestion;
+  return aq ? findQuestion(aq.boardId, aq.catId, aq.qId) : null;
+}
+
 function applyAction(action) {
   const { type, payload } = action;
   switch (type) {
@@ -374,6 +531,10 @@ function applyAction(action) {
     case 'REMOVE_PLAYER':
       state.players = state.players.filter(p => p.id !== payload.id);
       if (state.activePlayerId === payload.id) state.activePlayerId = null;
+      jp().triedIds = jp().triedIds.filter(id => id !== payload.id);
+      if (sd().leftId === payload.id) sd().leftId = null;
+      if (sd().rightId === payload.id) sd().rightId = null;
+      delete sd().facts[payload.id]; delete sd().numbers[payload.id]; delete sd().scores[payload.id];
       break;
 
     case 'SET_ACTIVE_PLAYER': // { id } — { id: null } = niemand dran
@@ -413,6 +574,7 @@ function applyAction(action) {
         jp().activeBoardId = payload.boardId;
         jp().activeQuestion = null;
         jp().showAnswer = false;
+        clearQuestionRound();
         jp().winnerShown = false;
       }
       break;
@@ -569,13 +731,98 @@ function applyAction(action) {
       if (findQuestion(payload.boardId, payload.catId, payload.qId)) {
         jp().activeQuestion = { boardId: payload.boardId, catId: payload.catId, qId: payload.qId };
         jp().showAnswer = false;
+        clearQuestionRound();
+        // Erste Frage der Show: erster Spieler beginnt automatisch
+        if (!state.players.some(p => p.id === state.activePlayerId) && state.players.length) {
+          state.activePlayerId = state.players[0].id;
+        }
       }
       break;
 
-    case 'CLOSE_QUESTION':
+    case 'CLOSE_QUESTION': // schließt nur (Frage bleibt offen auf dem Brett, Spieler bleibt dran)
       jp().activeQuestion = null;
       jp().showAnswer = false;
+      clearQuestionRound();
       maybeAutoWinner();
+      break;
+
+    // ---- Antwort richtig / falsch (Punkte gehen an den Spieler, der gerade dran ist) ----
+    case 'ANSWER_CORRECT': {
+      const found = currentQuestion();
+      const p = state.players.find(p => p.id === state.activePlayerId);
+      if (!found || !p || jp().triedIds.includes(p.id)) break;
+      p.score += found.q.value;
+      finishQuestion(found);
+      break;
+    }
+
+    case 'ANSWER_WRONG': {
+      const found = currentQuestion();
+      const p = state.players.find(p => p.id === state.activePlayerId);
+      if (!found || !p || jp().triedIds.includes(p.id)) break;
+      if (state.settings.wrongPenalty !== false) p.score -= found.q.value;
+      jp().triedIds.push(p.id);
+      timerReset(); // der nächste Spieler bekommt einen frischen Timer
+      break;
+    }
+
+    case 'NEXT_ANSWERER': { // { id? } — nach "falsch": anderen Spieler drannehmen (Klau)
+      if (!currentQuestion()) break;
+      const ps = state.players;
+      const candidates = ps.filter(p => !jp().triedIds.includes(p.id));
+      let next = payload && payload.id ? candidates.find(p => p.id === payload.id) : null;
+      if (!next) {
+        const idx = ps.findIndex(p => p.id === state.activePlayerId);
+        for (let i = 1; i <= ps.length && !next; i++) {
+          const c = ps[(idx + i + ps.length) % ps.length];
+          if (candidates.includes(c)) next = c;
+        }
+      }
+      if (next) { state.activePlayerId = next.id; timerReset(); }
+      break;
+    }
+
+    case 'END_QUESTION': { // niemand (mehr) antwortet: abhaken, schließen, nächster Spieler
+      const found = currentQuestion();
+      if (!found) break;
+      finishQuestion(found);
+      break;
+    }
+
+    // ---- Timer ----
+    case 'TIMER_SET_DURATION': {
+      const t = jp().timer, sec = Math.round(Number(payload && payload.seconds));
+      if (Number.isFinite(sec) && sec >= 1 && sec <= 3600) {
+        t.duration = sec;
+        if (!t.running && !t.visible) t.remainingMs = sec * 1000;
+      }
+      break;
+    }
+
+    case 'TIMER_START': { // { seconds? }
+      const t = jp().timer, sec = Math.round(Number(payload && payload.seconds));
+      if (Number.isFinite(sec) && sec >= 1 && sec <= 3600) t.duration = sec;
+      t.remainingMs = t.duration * 1000;
+      t.startedAt = Date.now();
+      t.running = true;
+      t.visible = true;
+      break;
+    }
+
+    case 'TIMER_PAUSE': {
+      const t = jp().timer;
+      if (t.running) { t.remainingMs = Math.max(0, t.remainingMs - (Date.now() - t.startedAt)); t.running = false; }
+      break;
+    }
+
+    case 'TIMER_RESUME': {
+      const t = jp().timer;
+      if (!t.running && t.visible && t.remainingMs > 0) { t.startedAt = Date.now(); t.running = true; }
+      break;
+    }
+
+    case 'TIMER_RESET':
+      timerReset();
       break;
 
     case 'TOGGLE_ANSWER':
@@ -594,6 +841,7 @@ function applyAction(action) {
       targets.forEach(board => board.categories.forEach(cat => cat.questions.forEach(q => (q.answered = false))));
       jp().activeQuestion = null;
       jp().showAnswer = false;
+      clearQuestionRound();
       jp().winnerShown = false;
       break;
     }
@@ -664,6 +912,135 @@ function applyAction(action) {
       bt().revealed = false;
       break;
 
+    // ---------- SPY MASTER ----------
+    case 'SPY_SET_TITLE':
+      sd().title = String(payload.title || '').slice(0, 40) || 'SPY MASTER';
+      break;
+
+    case 'SPY_SET_PLAYERS': { // { leftId, rightId }
+      const l = sdHasPlayer(payload.leftId) ? payload.leftId : null;
+      let r = sdHasPlayer(payload.rightId) ? payload.rightId : null;
+      if (l && r && l === r) r = null;
+      sd().leftId = l; sd().rightId = r;
+      break;
+    }
+
+    case 'SPY_SET_NUMBER': // { id, number }
+      if (sdHasPlayer(payload.id)) sd().numbers[payload.id] = String(payload.number || '').slice(0, 4);
+      break;
+
+    case 'SPY_SET_CARD': { // { id, round, index, text }
+      const r = clampInt(payload.round, 0, SPY_ROUNDS - 1, -1), i = clampInt(payload.index, 0, 2, -1);
+      if (sdHasPlayer(payload.id) && r >= 0 && i >= 0) sdCards(payload.id, r)[i].text = String(payload.text || '').slice(0, 220);
+      break;
+    }
+
+    case 'SPY_SET_LIE': { // { id, round, index } – genau EINE Karte pro Runde ist die Lüge
+      const r = clampInt(payload.round, 0, SPY_ROUNDS - 1, -1), i = clampInt(payload.index, 0, 2, -1);
+      if (sdHasPlayer(payload.id) && r >= 0 && i >= 0) sdCards(payload.id, r).forEach((c, k) => (c.lie = k === i));
+      break;
+    }
+
+    case 'SPY_SET_SETTINGS': { // { questionsPerPlayer?, maxPoints?, wrongPenalty? }
+      const st = sd().settings;
+      if (payload.questionsPerPlayer !== undefined) st.questionsPerPlayer = clampInt(payload.questionsPerPlayer, 1, 12, st.questionsPerPlayer);
+      if (payload.maxPoints !== undefined) st.maxPoints = clampInt(payload.maxPoints, 1, 100, st.maxPoints);
+      if (payload.wrongPenalty !== undefined) st.wrongPenalty = clampInt(payload.wrongPenalty, 0, 100, st.wrongPenalty);
+      break;
+    }
+
+    case 'SPY_START_ROUND': // Karten erscheinen verdeckt; jetzt müssen alle 6 aufgedeckt werden
+      if (sd().phase === 'lobby') { sd().round = 0; sdResetRound(); sd().phase = 'flip'; }
+      break;
+
+    case 'SPY_FLIP': { // { side, index } – Karte aufdecken (Text sichtbar, noch ohne Wahr/Lüge)
+      const side = sdSide(payload.side), i = clampInt(payload.index, 0, 2, -1);
+      if (sd().phase !== 'flip' || !side || i < 0) break;
+      sd().flipped[side][i] = true;
+      if (sd().flipped.left.every(Boolean) && sd().flipped.right.every(Boolean)) sd().phase = 'play'; // alle 6 offen -> Spiel läuft
+      break;
+    }
+
+    case 'SPY_NEXT_TURN': { // Frage wurde gestellt -> nächster Spieler
+      const g = sd(), Q = g.settings.questionsPerPlayer;
+      if (g.phase !== 'play' || g.buzz) break;
+      if (g.asked[g.turn] < Q) g.asked[g.turn] += 1;
+      const o = otherSide(g.turn);
+      if (g.asked[o] < Q) g.turn = o;
+      break;
+    }
+
+    case 'SPY_SET_TURN': // { side } manuell korrigieren
+      if (sdSide(payload.side) && sd().phase === 'play') sd().turn = payload.side;
+      break;
+
+    case 'SPY_ADJUST_ASKED': { // { side, delta } Fragenzähler korrigieren
+      const side = sdSide(payload.side);
+      if (side && sd().phase === 'play') sd().asked[side] = clampInt(sd().asked[side] + Number(payload.delta || 0), 0, sd().settings.questionsPerPlayer, sd().asked[side]);
+      break;
+    }
+
+    case 'SPY_BUZZ': { // { side } – Spiel pausiert, Spieler will die Lüge des Gegners nennen
+      const g = sd(), side = sdSide(payload.side);
+      if (g.phase !== 'play' || !side || g.buzz) break;
+      if (g.found[otherSide(side)]) break; // Lüge des Gegners ist schon aufgelöst
+      g.buzz = { side, ts: Date.now() };
+      break;
+    }
+
+    case 'SPY_CANCEL_BUZZ':
+      sd().buzz = null;
+      break;
+
+    case 'SPY_GUESS': { // { index } – der Buzzernde nennt Karte [index] des Gegners als Lüge
+      const g = sd(), i = clampInt(payload.index, 0, 2, -1);
+      if (g.phase !== 'play' || !g.buzz || i < 0) break;
+      const guesser = g.buzz.side, target = otherSide(guesser), targetId = sdPlayerId(target);
+      if (!targetId || g.verdict[target][i] || g.found[target]) break;
+      const cards = sdCards(targetId, g.round);
+      let points = 0, correct = false;
+      g.flipped[target][i] = true;
+      if (cards[i].lie) {
+        correct = true; points = sdPointsFor(guesser);
+        sdAddScore(guesser, points);
+        cards.forEach((c, k) => { g.flipped[target][k] = true; g.verdict[target][k] = c.lie ? 'lie' : 'truth'; });
+        g.found[target] = true;
+      } else {
+        g.verdict[target][i] = 'truth';
+        if (g.settings.wrongPenalty) { points = -g.settings.wrongPenalty; sdAddScore(guesser, points); }
+        // Zwei Wahrheiten entlarvt -> die letzte Karte ist zwangsläufig die Lüge (ohne Punkte)
+        if (g.verdict[target].filter(v => v === 'truth').length >= 2) {
+          cards.forEach((c, k) => { g.flipped[target][k] = true; g.verdict[target][k] = c.lie ? 'lie' : 'truth'; });
+          g.found[target] = true;
+        }
+      }
+      g.last = { ts: Date.now(), guesser, cardSide: target, index: i, correct, points };
+      g.buzz = null;
+      if (g.found.left && g.found.right) g.phase = 'roundEnd';
+      break;
+    }
+
+    case 'SPY_END_ROUND': // Runde auflösen: alle Karten aufdecken
+      if (sd().phase === 'play' || sd().phase === 'flip') { sdRevealAll(); sd().phase = 'roundEnd'; }
+      break;
+
+    case 'SPY_NEXT_ROUND': // nach der Auflösung: nächste Runde oder Endstand
+      if (sd().phase !== 'roundEnd') break;
+      if (sd().round >= SPY_ROUNDS - 1) { sd().phase = 'final'; sd().buzz = null; }
+      else { sd().round += 1; sdResetRound(); sd().phase = 'flip'; }
+      break;
+
+    case 'SPY_ADJUST_SCORE': { // { side, delta } Notkorrektur
+      const side = sdSide(payload.side);
+      if (side) sdAddScore(side, clampInt(payload.delta, -100, 100, 0));
+      break;
+    }
+
+    case 'SPY_RESET': { // neues Spiel – Karten/Texte bleiben erhalten
+      const g = sd(); g.phase = 'lobby'; g.round = 0; g.scores = {}; sdResetRound();
+      break;
+    }
+
     // ---------- Soundboard ----------
     case 'ADD_SOUND':
       state.soundboard.sounds.push({ id: uid(), name: payload.name || 'Sound', dataUrl: payload.dataUrl });
@@ -691,6 +1068,8 @@ function applyAction(action) {
     case 'IMPORT_STATE':
       if (payload && payload.games && payload.players && payload.settings) {
         state = deepMergeDefaults(payload);
+        delete state.serverNow;
+        state.meta.fresh = false;
       }
       break;
 
@@ -706,8 +1085,8 @@ function applyAction(action) {
 let sseClients = [];
 // Fragen-Bilder (mediaData) werden NICHT mitgeschickt — das Overlay lädt sie einzeln über
 // /media/q/<id> (und der Browser cached sie). So bleibt jedes Live-Update klein.
-const slimReplacer = (key, value) => (key === 'mediaData' ? '' : value);
-const slimJson = () => JSON.stringify(state, slimReplacer);
+const slimReplacer = (key, value) => (key === 'mediaData' ? '' : key === 'seduction' ? publicSpy(value) : value);
+const slimJson = () => JSON.stringify({ ...state, serverNow: Date.now() }, slimReplacer); // serverNow: Uhr-Abgleich für den Timer
 
 function broadcastState() {
   const payload = `data: ${slimJson()}\n\n`;
@@ -764,15 +1143,29 @@ function sendJson(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
+// Heartbeat: hält die Live-Verbindungen (OBS-Overlay, Moderator) offen, auch hinter Proxys
+setInterval(() => { sseClients.forEach(res => { try { res.write(': ping\n\n'); } catch (e) { /* Verbindung bereits zu */ } }); }, 25000);
+
 const server = http.createServer(async (req, res) => {
   // ---- öffentlich (Overlay braucht keinen Login) ----
   const [pathname, queryString = ''] = req.url.split('?');
 
+  // Ping-Adresse für einen Uptime-Dienst (hält den kostenlosen Render-Server wach)
+  if (pathname === '/api/health') return sendJson(res, 200, { ok: true, t: Date.now() });
+
   // ?full=1 liefert den kompletten State inkl. Bilder (wird für das Backup/den Export gebraucht)
   if (pathname === '/api/state' && req.method === 'GET') {
-    const body = queryString.split('&').includes('full=1') ? JSON.stringify(state) : slimJson();
+    const wantFull = queryString.split('&').includes('full=1');
+    if (wantFull && !isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'Nicht angemeldet' });
+    const body = wantFull ? JSON.stringify(state) : slimJson();
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(body);
+  }
+
+  // Spy Master: kompletter Spielstand INKLUSIVE Lösung (nur für Moderator/Admin)
+  if (pathname === '/api/spy' && req.method === 'GET') {
+    if (!isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'Nicht angemeldet' });
+    return sendJson(res, 200, { ok: true, spy: sd(), players: state.players.map(p => ({ id: p.id, name: p.name, color: p.color, avatar: p.avatar })), updatedAt: state.meta.updatedAt });
   }
 
   // Bild einer Frage (liegt als dataURL im State) als normale Bilddatei ausliefern
@@ -808,8 +1201,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const { password } = await readBody(req);
       if (password === MOD_PASSWORD) {
-        const token = uid();
-        validTokens.add(token);
+        const token = makeToken();
         return sendJson(res, 200, { ok: true, token });
       }
       return sendJson(res, 401, { ok: false, error: 'Falsches Passwort' });

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spy Master — Admin</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+  .pcol { border:2px solid var(--pc); border-radius:12px; padding:14px 16px; background:rgba(255,255,255,.03); }
+  .pcol > h3 { font-size:22px; color:var(--pc); margin-bottom:10px; }
+  .roundbox { border-top:1px solid #3b3f66; padding-top:10px; margin-top:12px; }
+  .roundbox h4 { margin:0 0 8px; font-family:'Bebas Neue',sans-serif; font-size:19px; letter-spacing:1px; display:flex; gap:10px; align-items:center; }
+  .cardrow { display:grid; grid-template-columns:70px 1fr; gap:8px; align-items:center; margin-bottom:7px; }
+  .cardrow input[type=text] { width:100%; }
+  .tag { font-size:12px; font-weight:700; text-align:center; padding:6px 4px; border-radius:8px; cursor:pointer; user-select:none; border:2px solid #3b3f66; color:#a9adcf; background:#14173a; }
+  .tag.lie { background:#a8321f; border-color:#ff6a4d; color:#fff; }
+  .tag.truth { background:#17603a; border-color:#2ee06d; color:#fff; }
+  .av { width:64px; height:64px; border-radius:10px; border:2px solid #3b3f66; object-fit:contain; background:#0a0c1e; image-rendering:pixelated; }
+  .hint-box { font-size:13px; color:#a9adcf; line-height:1.5; }
+</style>
+</head>
+<body class="moderator-body">
+<div id="loginRoot" class="login hidden">
+  <h2>🔒 Spy Master — Admin</h2>
+  <p class="sub">Gleiches Passwort wie die Moderator-Ansicht.</p>
+  <input type="password" id="pw" placeholder="Passwort" />
+  <button class="btn-primary" onclick="doLogin()">Anmelden</button>
+  <div id="loginErr" style="color:#ff6b6b;margin-top:8px;"></div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="topbar">
+    <div>
+      <h1 id="h1">SPY MASTER — ADMIN</h1>
+      <div class="sub">Vorbereitung: Spieler, Agenten-Charaktere und alle Wahrheiten/Lügen eintragen · <a class="back" href="/games/seduction/moderator.html">→ Live-Steuerung</a> · <a class="back" href="/moderator.html">← Hauptspiel</a></div>
+    </div>
+    <div id="ready"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Allgemein</h2>
+    <div class="row">
+      <div><label>Spielname (erscheint im Overlay)</label><input type="text" id="title" maxlength="40" style="width:260px" onchange="act('SPY_SET_TITLE',{title:this.value})"></div>
+      <div><label>Fragen pro Spieler / Runde</label><input type="number" id="qpp" min="1" max="12" style="width:90px" onchange="act('SPY_SET_SETTINGS',{questionsPerPlayer:this.value})"></div>
+      <div><label>Höchstpunkte (0 Fragen gestellt)</label><input type="number" id="maxp" min="1" max="100" style="width:90px" onchange="act('SPY_SET_SETTINGS',{maxPoints:this.value})"></div>
+      <div><label>Minuspunkte bei falschem Tipp</label><input type="number" id="pen" min="0" max="100" style="width:90px" onchange="act('SPY_SET_SETTINGS',{wrongPenalty:this.value})"></div>
+    </div>
+    <p class="hint-box" style="margin:10px 0 0;">Punkte pro richtigem Tipp = Höchstpunkte − Anzahl der Fragen, die der Tippende in der Runde schon gestellt hat
+      (Beispiel 10 / 5 Fragen: 10, 9, 8, 7, 6). Vorschlag: <b>5 Fragen pro Spieler</b> → 10 Fragerunden pro Runde, die Punkte bleiben interessant (≥ 6).</p>
+  </div>
+
+  <div class="panel">
+    <h2>Spieler</h2>
+    <div class="row" style="margin-bottom:6px;">
+      <label style="margin:0;color:var(--c1);font-weight:800;">Links (Orange)</label><select id="selLeft" onchange="setPlayers()"></select>
+      <label style="margin:0 0 0 14px;color:var(--c2);font-weight:800;">Rechts (Teal)</label><select id="selRight" onchange="setPlayers()"></select>
+    </div>
+    <div class="sub">Spieler legst du im Hauptspiel an (Tab „Spieler“) – oder lade hier den Agenten-Charakter hoch.</div>
+  </div>
+
+  <div class="cols" id="setup"></div>
+</div>
+<script src="/client.js"></script>
+<script src="/games/seduction/common.js"></script>
+<script src="/games/seduction/admin.js"></script>
+</body>
+</html>
