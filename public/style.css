@@ -1,13 +1,33 @@
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
 
+/* =====================================================================
+   BEAT THE M — Design-System „Liquid Glass“
+   Milchglas-Flächen, feine Lichtkanten (Specular), weiche Schatten, große Rundungen.
+   Hinweis zu OBS: Der Overlay-Hintergrund ist transparent. Echtes Backdrop-Blur sieht man deshalb nur,
+   wenn ein Hintergrundbild gesetzt ist – die Glas-Optik entsteht daher vor allem aus Verläufen,
+   Lichtkanten und Schatten. Absichtlich KEIN color-mix() (ältere OBS-Browser kennen es nicht):
+   Farben kommen als RGB-Tripel (--primary-rgb usw.), die client.js aus den Einstellungen setzt.
+   ===================================================================== */
 :root {
   --color-primary: #0b1f6b;
   --color-secondary: #f5c518;
   --color-text: #ffffff;
-  --radius: 14px;
+  --color-category: #0b1f6b;
+  --primary-rgb: 11,31,107;
+  --secondary-rgb: 245,197,24;
+  --category-rgb: 11,31,107;
+  --radius: 22px;
   --glow-color: 245,197,24;
   --glow-blur: 18px;
   --glow-alpha: 0.7;
+  --font-display: 'Outfit', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Share Tech Mono', ui-monospace, Menlo, Consolas, monospace;
+  --ink: #eef2ff;
+  --ink-dim: #9aa3cf;
+  --surface: rgba(255,255,255,.06);
+  --surface-2: rgba(255,255,255,.10);
+  --line: rgba(255,255,255,.14);
+  --glass-hi: inset 0 1px 0 rgba(255,255,255,.42), inset 0 0 0 1px rgba(255,255,255,.06), inset 0 -14px 28px rgba(0,0,0,.22);
 }
 
 * { box-sizing: border-box; }
@@ -16,415 +36,275 @@ html, body {
   margin: 0;
   padding: 0;
   font-family: 'Inter', system-ui, sans-serif;
-  color: #eef1ff;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
 }
 
+/* Moderator/Admin: dunkler Verlauf mit weichen Farbflächen (Aurora) */
 body.moderator-body {
-  background: radial-gradient(circle at top, #14173a 0%, #05060f 70%);
   min-height: 100vh;
+  background:
+    radial-gradient(900px 560px at 8% -8%, rgba(88,120,255,.30), transparent 62%),
+    radial-gradient(760px 520px at 100% 4%, rgba(255,170,70,.14), transparent 58%),
+    radial-gradient(900px 700px at 50% 110%, rgba(40,200,190,.10), transparent 60%),
+    #060918;
+  background-attachment: fixed;
 }
 
-body.overlay-body {
-  background: transparent;
-  min-height: 100vh;
-  overflow: hidden;
-}
+body.overlay-body { background: transparent; min-height: 100vh; overflow: hidden; }
+body.overlay-body.has-bg { background-size: cover; background-position: center; }
 
-body.overlay-body.has-bg {
-  background-size: cover;
-  background-position: center;
-}
-
-h1, h2, h3 {
-  font-family: 'Bebas Neue', 'Inter', sans-serif;
-  letter-spacing: 1px;
-  margin: 0;
-}
-
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: .01em; margin: 0; font-weight: 800; }
 .hidden { display: none !important; }
 
-/* ---------------- Scrollbar ---------------- */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #3b3f66; border-radius: 6px; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 /* ---------------- Buttons ---------------- */
 button {
-  font-family: inherit;
-  cursor: pointer;
-  border: none;
-  border-radius: 10px;
-  font-weight: 600;
-  transition: transform .12s ease, filter .12s ease, background .12s ease;
+  font-family: inherit; cursor: pointer; border: none; border-radius: 14px; font-weight: 600;
+  transition: transform .14s ease, filter .14s ease, background .14s ease, box-shadow .14s ease;
 }
-button:active { transform: scale(0.96); }
+button:active { transform: scale(.97); }
+button:disabled { cursor: default; }
 
 .btn-primary {
-  background: var(--color-secondary);
-  color: #1a1a1a;
-  padding: 10px 18px;
-  font-size: 14px;
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0) 55%), var(--color-secondary);
+  color: #10131f; padding: 11px 20px; font-size: 14px; font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 8px 22px rgba(var(--secondary-rgb), .32);
 }
-.btn-primary:hover { filter: brightness(1.08); }
+.btn-primary:hover { filter: brightness(1.07); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 10px 28px rgba(var(--secondary-rgb), .45); }
 
 .btn-secondary {
-  background: #262a4d;
-  color: #fff;
-  padding: 10px 18px;
-  font-size: 14px;
-  border: 1px solid #3b3f66;
+  background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.04));
+  color: #fff; padding: 10px 18px; font-size: 14px;
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
-.btn-secondary:hover { background: #323761; }
+.btn-secondary:hover { background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.08)); }
 
 .btn-danger {
-  background: #e74c3c;
-  color: #fff;
-  padding: 8px 14px;
-  font-size: 13px;
+  background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%), #e5484d;
+  color: #fff; padding: 9px 16px; font-size: 13px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 6px 18px rgba(229,72,77,.3);
 }
 .btn-danger:hover { filter: brightness(1.1); }
 
 .btn-icon {
-  background: #262a4d;
-  color: #fff;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  font-size: 15px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.04));
+  border: 1px solid var(--line); color: #fff; width: 34px; height: 34px; border-radius: 11px; font-size: 15px;
+  display: inline-flex; align-items: center; justify-content: center;
 }
-.btn-icon:hover { background: #3b3f66; }
+.btn-icon:hover { background: rgba(255,255,255,.2); }
 
-input[type=text], input[type=number], input[type=color], textarea, select {
-  font-family: inherit;
-  background: #14173a;
-  border: 1px solid #3b3f66;
-  color: #fff;
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 14px;
+input[type=text], input[type=number], input[type=password], input[type=color], textarea, select {
+  font-family: inherit; color: #fff; font-size: 14px; padding: 9px 12px; border-radius: 12px;
+  background: rgba(6,10,32,.55); border: 1px solid var(--line);
+  box-shadow: inset 0 2px 6px rgba(0,0,0,.25);
 }
-input[type=text]:focus, textarea:focus, select:focus {
-  outline: 2px solid var(--color-secondary);
+input[type=text]:focus, input[type=number]:focus, input[type=password]:focus, textarea:focus, select:focus {
+  outline: none; border-color: rgba(var(--secondary-rgb), .75); box-shadow: 0 0 0 3px rgba(var(--secondary-rgb), .22);
 }
-textarea { resize: vertical; font-family: inherit; }
-input[type=color] { padding: 2px; height: 38px; width: 56px; cursor: pointer; }
+select { padding-right: 8px; }
+textarea { resize: vertical; }
+input[type=color] { padding: 3px; height: 40px; width: 58px; cursor: pointer; }
+::placeholder { color: rgba(190,198,240,.45); }
 
-label { font-size: 13px; color: #a9adcf; font-weight: 600; display: block; margin-bottom: 4px; }
+label { font-size: 12px; color: var(--ink-dim); font-weight: 600; display: block; margin-bottom: 5px; letter-spacing: .02em; }
 
-/* ---------------- Board (shared look) ---------------- */
-.board-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+/* ---------------- Glas-Baustein ---------------- */
+.glass {
+  position: relative;
+  background: linear-gradient(165deg, rgba(255,255,255,.16), rgba(255,255,255,.04) 48%, rgba(255,255,255,.02));
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 26px;
+  box-shadow: var(--glass-hi), 0 16px 44px rgba(0,0,0,.38);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5);
 }
 
-.board-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 8px;
-}
+/* ---------------- Board (Quizshow) ---------------- */
+.board-wrap { display: flex; flex-direction: column; gap: 6px; }
+.board-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
 
+/* Kategorie: Glasleiste in der Kategorie-Farbe mit leuchtender Unterkante */
 .cat-header {
-  background: linear-gradient(160deg, var(--color-category, var(--color-primary)), #000 220%);
-  border: 2px solid var(--color-secondary);
+  position: relative; overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.30) 0%, rgba(255,255,255,.06) 46%, rgba(255,255,255,0) 100%),
+    linear-gradient(160deg, rgba(var(--category-rgb), .96), rgba(var(--category-rgb), .62));
+  border: 1px solid rgba(255,255,255,.24);
   border-radius: var(--radius);
-  padding: 14px 8px;
-  text-align: center;
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: clamp(18px, 2vw, 30px);
-  line-height: 1.05;
-  letter-spacing: 0.5px;
-  color: var(--color-text);
-  min-height: 64px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-transform: uppercase;
+  padding: 14px 10px; text-align: center;
+  font-family: var(--font-display); font-weight: 800;
+  font-size: clamp(18px, 2vw, 30px); line-height: 1.05; letter-spacing: .03em;
+  color: var(--color-text); text-transform: uppercase; min-height: 64px;
+  display: flex; align-items: center; justify-content: center;
+  text-shadow: 0 2px 10px rgba(0,0,0,.45);
+  box-shadow: var(--glass-hi), inset 0 -3px 0 rgba(var(--secondary-rgb), .95), 0 10px 26px rgba(0,0,0,.35), 0 0 var(--glow-blur) rgba(var(--glow-color), calc(var(--glow-alpha) * .55));
 }
 
+/* Frage-Kachel: Glas in der Brett-Farbe, Punktzahl in Akzentfarbe */
 .cell {
-  background: linear-gradient(160deg, var(--color-primary), #060818 230%);
-  border: 2px solid var(--color-secondary);
+  position: relative; overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.05) 44%, rgba(255,255,255,0) 100%),
+    linear-gradient(165deg, rgba(var(--primary-rgb), .90), rgba(var(--primary-rgb), .55));
+  border: 1px solid rgba(255,255,255,.22);
   border-radius: var(--radius);
   color: var(--color-secondary);
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: clamp(24px, 3vw, 42px);
-  padding: 22px 4px;
-  text-align: center;
+  font-family: var(--font-display); font-weight: 800; letter-spacing: .01em;
+  font-size: clamp(24px, 3vw, 42px); padding: 22px 4px; text-align: center;
+  text-shadow: 0 0 22px rgba(var(--secondary-rgb), .55), 0 2px 0 rgba(0,0,0,.35);
+  box-shadow: var(--glass-hi), 0 10px 26px rgba(0,0,0,.34), 0 0 var(--glow-blur) rgba(var(--glow-color), calc(var(--glow-alpha) * .5));
 }
+.cell.clickable { cursor: pointer; transition: transform .16s ease, box-shadow .16s ease; }
+.cell.clickable:hover { transform: translateY(-3px) scale(1.02); box-shadow: var(--glass-hi), 0 16px 34px rgba(0,0,0,.4), 0 0 28px rgba(var(--secondary-rgb), .45); }
 
-.cell.clickable:hover {
-  transform: translateY(-3px);
-  filter: brightness(1.15);
-}
-
+/* Beantwortet: mattes, entsättigtes Milchglas, durchgestrichen */
 .cell.answered {
-  /* deckendes Grau (nicht transparent), dezente Diagonalstriche, durchgestrichene Punktzahl */
-  background:
-    repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 5px, rgba(255,255,255,0) 5px 14px),
-    linear-gradient(160deg, #5b6075, #383c50);
-  border-color: #7b8099;
-  color: #9ba0b8;
+  background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.02)), rgba(46,52,78,.88);
+  border-color: rgba(255,255,255,.10);
+  color: rgba(190,198,226,.55);
+  text-shadow: none;
   text-decoration: line-through;
   text-decoration-thickness: 4px;
-  text-decoration-color: rgba(20, 22, 38, .55);
-  opacity: 1;
-  filter: none;
-  animation: none;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.05), 0 3px 10px rgba(0,0,0,.4);
+  text-decoration-color: rgba(10,12,26,.5);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 4px 12px rgba(0,0,0,.35);
   cursor: default;
-}
-
-/* ---------------- Einstellbarer Glow (Kategorien, Fragen, Kacheln) ---------------- */
-.cat-header,
-.cell,
-.question-card,
-.facecam-frame {
-  box-shadow: 0 4px 14px rgba(0,0,0,.35), 0 0 var(--glow-blur) rgba(var(--glow-color), var(--glow-alpha));
-  animation: glow-pulse 2.8s ease-in-out infinite;
 }
 
 body.no-glow .cat-header,
 body.no-glow .cell,
 body.no-glow .question-card,
-body.no-glow .facecam-frame {
-  box-shadow: 0 4px 14px rgba(0,0,0,.35);
-  animation: none;
-}
+body.no-glow .facecam-frame { box-shadow: var(--glass-hi), 0 8px 22px rgba(0,0,0,.35); }
+body.no-glow .cat-header { box-shadow: var(--glass-hi), inset 0 -3px 0 rgba(var(--secondary-rgb), .95), 0 8px 22px rgba(0,0,0,.35); }
 
-@keyframes glow-pulse {
-  0%, 100% { filter: brightness(1); }
-  50% { filter: brightness(1.14); }
-}
-
-/* ---------------- Question overlay card ---------------- */
+/* ---------------- Frage-Karte ---------------- */
 .question-card {
-  position: relative;
-  border: 3px solid var(--color-secondary);
-  background: linear-gradient(170deg, var(--color-primary), #04050f 240%);
-  border-radius: 20px;
-  padding: 40px 50px;
+  position: relative; overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.05) 36%, rgba(255,255,255,0) 100%),
+    linear-gradient(165deg, rgba(var(--primary-rgb), .94), rgba(var(--primary-rgb), .66));
+  border: 1px solid rgba(255,255,255,.28);
+  border-radius: 38px;
+  padding: 42px 56px;
   text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  box-shadow: var(--glass-hi), 0 24px 60px rgba(0,0,0,.5), 0 0 calc(var(--glow-blur) * 2) rgba(var(--glow-color), calc(var(--glow-alpha) * .55));
+}
+/* feine Akzent-Lichtlinie oben */
+.question-card::before {
+  content: ''; position: absolute; left: 12%; right: 12%; top: 0; height: 3px; border-radius: 0 0 6px 6px;
+  background: linear-gradient(90deg, transparent, var(--color-secondary), transparent); opacity: .9;
 }
 
 .question-value {
-  font-family: 'Bebas Neue', sans-serif;
-  color: var(--color-secondary);
-  font-size: 30px;
-  letter-spacing: 1px;
+  font-family: var(--font-display); font-weight: 800; letter-spacing: .14em; font-size: 26px;
+  color: var(--color-secondary); background: rgba(var(--secondary-rgb), .14);
+  border: 1px solid rgba(var(--secondary-rgb), .55); border-radius: 999px; padding: 6px 26px;
+  text-shadow: 0 0 16px rgba(var(--secondary-rgb), .5);
 }
-
-.question-text {
-  font-size: clamp(22px, 2.6vw, 36px);
-  font-weight: 700;
-  line-height: 1.35;
-}
-
+.question-text { font-size: clamp(22px, 2.6vw, 36px); font-weight: 700; line-height: 1.28; letter-spacing: -.005em; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.35); }
 .answer-text {
-  font-size: clamp(20px, 2.2vw, 30px);
-  color: var(--color-secondary);
-  font-weight: 700;
+  font-size: clamp(20px, 2.2vw, 30px); color: #fff; font-weight: 700;
+  background: linear-gradient(180deg, rgba(var(--secondary-rgb), .30), rgba(var(--secondary-rgb), .16));
+  border: 1px solid rgba(var(--secondary-rgb), .65); border-radius: 22px; padding: 10px 30px;
+  box-shadow: 0 0 26px rgba(var(--secondary-rgb), .28);
 }
+
+/* Fragen-Timer: Ring, der sich leert (--p = Restanteil 0..1, setzt das Overlay) */
+.q-timer {
+  --p: 1;
+  position: relative; width: 132px; height: 132px; border-radius: 50%; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-weight: 800; font-size: 42px; line-height: 1; color: #fff; letter-spacing: .01em;
+  background: conic-gradient(var(--color-secondary) calc(var(--p) * 360deg), rgba(255,255,255,.14) 0);
+  box-shadow: 0 0 26px rgba(var(--secondary-rgb), .35);
+  min-width: 0; padding: 0; border: none;
+}
+.q-timer::before { content: ''; position: absolute; z-index: -1; inset: 11px; border-radius: 50%; background: rgba(8,12,40,.92); box-shadow: inset 0 2px 10px rgba(0,0,0,.5); }
+.q-timer { isolation: isolate; }
+.q-timer { text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+.q-timer > * { position: relative; }
+.q-timer.low { color: #ff6b5f; background: conic-gradient(#ff5448 calc(var(--p) * 360deg), rgba(255,255,255,.14) 0); box-shadow: 0 0 34px rgba(255,84,72,.6); animation: timer-pulse .5s ease-in-out infinite alternate; border: none; }
+.q-timer.zero { animation: none; opacity: .85; }
+@keyframes timer-pulse { from { transform: scale(1); } to { transform: scale(1.08); } }
 
 /* ---------------- Scoreboard ---------------- */
-.scoreboard {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
+.scoreboard { display: flex; gap: 14px; flex-wrap: wrap; }
 .score-chip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: rgba(10,12,30,.75);
-  border-radius: 12px;
-  padding: 8px 16px;
-  border: 2px solid var(--player-color, var(--color-secondary));
-  box-shadow: 0 4px 14px rgba(0,0,0,.35);
+  display: flex; align-items: center; gap: 10px; padding: 8px 18px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.03)), rgba(8,12,34,.6);
+  border: 1px solid var(--player-color, rgba(255,255,255,.25));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 6px 18px rgba(0,0,0,.35);
 }
-
-.score-dot {
-  width: 12px; height: 12px; border-radius: 50%;
-  background: var(--player-color);
-}
-
+.score-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--player-color); box-shadow: 0 0 10px var(--player-color); }
 .score-name { font-weight: 700; font-size: 15px; }
-.score-value { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--color-secondary); }
+.score-value { font-family: var(--font-display); font-weight: 800; font-size: 22px; color: var(--color-secondary); }
 
-/* ---------------- Facecam-Fenster (rein transparent, nur Rahmen) ---------------- */
+/* ---------------- Facecam-Fenster (Innenfläche bleibt transparent!) ---------------- */
 .facecam-frame {
-  border-radius: 16px;
+  border-radius: 28px;
   border: 3px solid var(--color-secondary);
   background: transparent; /* wichtig: keine Füllung, damit die Fläche im Stream wirklich durchsichtig bleibt */
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.30), 0 0 var(--glow-blur) rgba(var(--glow-color), var(--glow-alpha)), 0 10px 30px rgba(0,0,0,.4);
 }
-
-.facecam-labels {
-  display: flex;
-  gap: 8px;
-  justify-content: center;
-  flex-wrap: wrap;
-  align-content: flex-start;
-}
-
+.facecam-labels { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; align-content: flex-start; }
 
 /* =====================================================================
    STAGE-LAYOUT (shared/stage.js): Logo-PNG, Avatare unten, Host-Facecam
    Alles absolut positioniert im festen 1920×1080-Canvas.
    ===================================================================== */
-.stage-root {
-  position: relative;
-  width: 1920px;
-  height: 1080px;
-  overflow: hidden;
-}
+.stage-root { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+.stage-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.stage-content { position: absolute; overflow: hidden; }
+.stage-logo { position: absolute; object-fit: contain; object-position: center; filter: drop-shadow(0 6px 18px rgba(0,0,0,.45)); }
 
-.stage-bg {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  /* clip-path (Loch für die Host-Facecam) setzt stage.js */
-}
-
-.stage-content {
-  position: absolute; /* Position/Größe = SAFE_CONTENT_AREA, setzt stage.js */
-  overflow: hidden;
-}
-
-.stage-logo {
-  position: absolute;
-  object-fit: contain;
-  object-position: center;
-}
-
-/* Deine Facecam: dicker Rahmen, Fläche bleibt transparent (siehe .facecam-frame).
-   Außenradius 36px − Rand 16px = Innenradius 20px → die runden Innenecken überdecken die Kamera-Ecken. */
-.stage-hostcam {
-  position: absolute;
-  border-width: 16px;
-  border-radius: 36px;
-  z-index: 30; /* bleibt auch über der Gewinner-Animation sichtbar */
-}
+/* Deine Facecam: Innenradius = Außenradius − Rand → die runden Innenecken überdecken die Kamera-Ecken. */
+.stage-hostcam { position: absolute; border-width: 16px; border-radius: 36px; z-index: 30; }
 
 /* ---- Avatar-Slots ---- */
-.stage-slot {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  transition: opacity .25s ease;
-}
-.stage-slot.is-dimmed { opacity: .72; }
+.stage-slot { position: absolute; display: flex; flex-direction: column; gap: 10px; transition: opacity .25s ease; }
+.stage-slot.is-dimmed { opacity: .66; }
 
 .stage-avatar {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  border: 4px solid var(--player-color, var(--color-secondary));
-  border-radius: 16px;
-  background: rgba(10, 12, 30, .55);
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 14px rgba(0,0,0,.4), 0 0 14px rgba(var(--glow-color), .35);
+  position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden;
+  border: 4px solid var(--player-color, var(--color-secondary)); border-radius: 30px;
+  background: linear-gradient(165deg, rgba(255,255,255,.16), rgba(255,255,255,.03)), rgba(8,12,34,.62);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 10px 26px rgba(0,0,0,.45), 0 0 18px rgba(var(--glow-color), .3);
 }
-.stage-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  image-rendering: pixelated; /* Pixel-Avatare bleiben beim Vergrößern scharf */
-}
-.stage-avatar-ph {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 110px;
-  color: var(--player-color, var(--color-secondary));
-  opacity: .55;
-}
+.stage-avatar img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.stage-avatar-ph { font-family: var(--font-display); font-weight: 800; font-size: 110px; color: var(--player-color, var(--color-secondary)); opacity: .5; }
 
 .stage-plate {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  text-align: center;
-  background: rgba(10, 12, 30, .8);
-  border: 2px solid var(--player-color, var(--color-secondary));
-  border-radius: 10px;
-  padding: 4px 10px;
-  height: 70px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center;
+  background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.03)), rgba(8,12,34,.72);
+  border: 2px solid var(--player-color, var(--color-secondary)); border-radius: 22px;
+  padding: 4px 12px; height: 74px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 20px rgba(0,0,0,.4);
 }
-.stage-plate-name {
-  width: 100%;
-  text-align: center;
-  font-weight: 700;
-  font-size: 22px;
-  line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.stage-plate-score {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 34px;
-  color: var(--color-secondary);
-  line-height: 1;
-}
+.stage-plate-name { width: 100%; text-align: center; font-weight: 800; font-size: 23px; line-height: 1.15; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage-plate-score { font-family: var(--font-display); font-weight: 800; font-size: 34px; color: var(--color-secondary); line-height: 1; }
 
 /* ---- Aufblinken, wenn der Spieler dran ist ---- */
-.stage-slot.is-active .stage-avatar {
-  animation: avatar-flash .7s ease-in-out infinite alternate;
-}
-.stage-slot.is-active .stage-plate {
-  background: var(--player-color, var(--color-secondary));
-  color: #0a0c1e;
-}
+.stage-slot.is-active .stage-avatar { animation: avatar-flash .7s ease-in-out infinite alternate; }
+.stage-slot.is-active .stage-plate { background: linear-gradient(180deg, rgba(255,255,255,.4), rgba(255,255,255,0) 60%), var(--player-color, var(--color-secondary)); color: #0a0c1e; }
 .stage-slot.is-active .stage-plate-score { color: #0a0c1e; }
-
 @keyframes avatar-flash {
-  from {
-    box-shadow: 0 0 0 0 var(--player-color), 0 0 14px 2px var(--player-color);
-    filter: brightness(1);
-    transform: scale(1);
-  }
-  to {
-    box-shadow: 0 0 0 6px var(--player-color), 0 0 56px 16px var(--player-color);
-    filter: brightness(1.35);
-    transform: scale(1.06);
-  }
+  from { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 0 0 var(--player-color), 0 0 16px 2px var(--player-color); transform: scale(1); }
+  to   { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 0 6px var(--player-color), 0 0 56px 16px var(--player-color); transform: scale(1.06); }
 }
+body.no-glow .stage-avatar { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 8px 20px rgba(0,0,0,.4); }
 
-body.no-glow .stage-avatar { box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+/* ---- Weichzeichnen ---- */
+.stage-blur { filter: blur(10px) brightness(.7); transition: filter .3s ease; }
 
-/* ---- Fragen-Timer (Overlays) ---- */
-.q-timer {
-  font-family: 'Bebas Neue', sans-serif;
-  font-size: 64px;
-  line-height: 1;
-  color: var(--color-secondary);
-  background: rgba(10, 12, 30, .6);
-  border: 3px solid var(--color-secondary);
-  border-radius: 14px;
-  padding: 4px 22px;
-  min-width: 130px;
-  text-align: center;
-}
-.q-timer.low { color: #ff5a4d; border-color: #ff5a4d; animation: timer-pulse .5s ease-in-out infinite alternate; }
-.q-timer.zero { animation: none; opacity: .85; }
-@keyframes timer-pulse { from { transform: scale(1); } to { transform: scale(1.12); } }
-
-/* ---- Weichzeichnen (Board hinter einer offenen Frage) ---- */
-.stage-blur {
-  filter: blur(10px) brightness(.7);
-  transition: filter .3s ease;
+/* ---------------- Vorschau-Hilfen für die Admin-Seiten ---------------- */
+.panel-glass {
+  background: linear-gradient(165deg, rgba(255,255,255,.09), rgba(255,255,255,.03));
+  border: 1px solid var(--line); border-radius: 22px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 12px 34px rgba(0,0,0,.3);
 }

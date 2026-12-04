@@ -6,6 +6,14 @@ const nameOf = (g, side) => { const p = pl(sideId(g, side)); return p ? p.name :
 const other = (s) => (s === 'left' ? 'right' : 'left');
 function boot() { bootCommon(onData); }
 
+// Umschalter: Was zeigt das Haupt-Overlay (/overlay.html) gerade?
+window.onPub = (pub) => {
+  const spy = pub.activeGame === 'spy';
+  $('gameSwitch').innerHTML = `<span class="sub" style="margin-right:6px">Overlay zeigt:</span><div class="gs" style="display:inline-flex">
+    <button class="${spy ? '' : 'on'}" onclick="act('SET_ACTIVE_GAME',{game:'jeopardy'})">Quizbrett</button>
+    <button class="${spy ? 'on' : ''}" onclick="act('SET_ACTIVE_GAME',{game:'spy'})">Spy Master</button></div>`;
+};
+
 function cardsOf(g, side) {
   const id = sideId(g, side);
   const r = id && g.facts && g.facts[id] && g.facts[id][g.round];

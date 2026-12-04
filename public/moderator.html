@@ -68,7 +68,7 @@
     flex-wrap: wrap;
   }
   .timer-box { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:16px; padding:10px 14px; background:rgba(255,255,255,.04); border-radius:12px; }
-  .timer-display { font-family:'Bebas Neue',sans-serif; font-size:44px; min-width:90px; color:var(--color-secondary); }
+  .timer-display { font-family:var(--font-display),sans-serif; font-size:44px; min-width:90px; color:var(--color-secondary); }
   .timer-display.low { color:#ff5a4d; }
   .answer-btns { display:flex; gap:12px; flex-wrap:wrap; }
   .answer-btns button { padding:16px 26px; font-size:18px; }
@@ -131,7 +131,7 @@
   .player-card input[type=text] { flex: 1; }
   .player-card select { flex: 0 0 auto; }
   .player-score-controls { display: flex; align-items: center; gap: 6px; }
-  .player-score-controls span { min-width: 60px; text-align: center; font-family: 'Bebas Neue'; font-size: 20px; color: var(--color-secondary); }
+  .player-score-controls span { min-width: 60px; text-align: center; font-family: var(--font-display); font-size: 20px; color: var(--color-secondary); }
 
   /* Einstellungen-Tab */
   .settings-grid {
@@ -230,7 +230,7 @@
     display: flex; align-items: center; justify-content: center;
   }
   .avatar-thumb img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-  .avatar-thumb span { color: var(--pc); font-family: 'Bebas Neue', sans-serif; font-size: 24px; opacity: .6; }
+  .avatar-thumb span { color: var(--pc); font-family: var(--font-display); font-size: 24px; opacity: .6; }
   .avatar-btn { display: inline-block; margin: 0; cursor: pointer; border-radius: 10px; font-weight: 600; color: #fff; padding: 8px 12px; font-size: 13px; }
   .logo-preview {
     height: 80px; border: 1px dashed #3b3f66; border-radius: 10px; margin-bottom: 10px;
@@ -246,7 +246,7 @@
     background: #14173a; border: 1px solid #23264a; border-radius: 12px;
     padding: 10px 16px; margin-bottom: 18px; width: fit-content;
   }
-  .cat-stepper .count { font-family: 'Bebas Neue', sans-serif; font-size: 26px; color: var(--color-secondary); min-width: 28px; text-align: center; }
+  .cat-stepper .count { font-family: var(--font-display); font-size: 26px; color: var(--color-secondary); min-width: 28px; text-align: center; }
   .cat-stepper button:disabled { opacity: .3; cursor: default; }
   .turn-bar .winner-btn { margin-left: auto; }
 
@@ -316,8 +316,15 @@
     <h1>🎬 BEAT THE M — MODERATOR</h1>
     <div class="header-right">
       <div class="board-switch">
-        <span>Weitere Spiele:</span>
-        <a href="/games/seduction/moderator.html" target="_blank" style="color:#ed1b76;font-weight:700;">Social Seduction</a>
+        <span>Overlay zeigt:</span>
+        <select id="game-select" onchange="sendAction('SET_ACTIVE_GAME',{game:this.value})">
+          <option value="jeopardy">Quizbrett</option>
+          <option value="spy">Spy Master</option>
+        </select>
+      </div>
+      <div class="board-switch">
+        <span>Weitere Seiten:</span>
+        <a href="/games/seduction/moderator.html" target="_blank" style="color:#ed8a1f;font-weight:700;">Spy Master</a>
         <a href="/games/beichten/moderator.html" target="_blank" style="color:#a9adcf;font-weight:700;">Beichten</a>
       </div>
       <div class="board-switch">

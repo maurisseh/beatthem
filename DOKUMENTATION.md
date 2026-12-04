@@ -11,9 +11,24 @@ Dieser Block wird am Ende jeder Arbeits-Session aktualisiert. Er ist dafür da,
 dass ein neuer Claude-Chat (oder du selbst) in 10 Sekunden weiß, woran gerade
 gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 
-**Zuletzt aktualisiert:** nach Persistenz-Fix (Auto-Backup/Restore, 30-Tage-Login), automatischer Spielerreihenfolge, Richtig/Falsch-Knöpfen und Fragen-Timer
+**Zuletzt aktualisiert:** nach dem **Liquid-Glass-Redesign** aller Overlays (Roadmap-Punkt „Neues Design“ erledigt)
 
 **Funktioniert gerade:**
+- ✅ **LIQUID-GLASS-DESIGN (neu):** `public/style.css` komplett neu (Milchglas-Verläufe, Lichtkanten, große Rundungen, Schrift Outfit/Inter/JetBrains Mono,
+  Variable `--font-display`). Farben kommen jetzt auch als RGB-Tripel (`--primary-rgb/--secondary-rgb/--category-rgb`, gesetzt in `applyThemeColors`),
+  damit halbtransparente Flächen ohne `color-mix()` funktionieren (ältere OBS-Browser). Transparenter OBS-Hintergrund → Glas wird mit Verläufen/Schatten
+  „gefälscht“, `backdrop-filter` wirkt nur über Hintergrundbildern. Cam-Platz (Facecam-Fenster) bleibt immer unverändert und transparent.
+  Quizbrett 16:9 + 9:16: Fragetext passt sich automatisch an (`fitText()` in client.js; mobil weiterhin Stufen), **Timer ist jetzt ein Ring**
+  (`paintTimer()`, CSS-Var `--p`). Spy Master: neues Agenten-Glas-Layout, Karten 230×372, große Schrift mit `fitText` (20–48 px), Neon Orange vs. Türkis
+  (`spy-overlay.css`, RGB-Variablen `--c1-rgb/--c2-rgb/--pc-rgb`). Moderator/Admin-Seiten erben das neue Stylesheet.
+  **Nächste Roadmap-Punkte (je ein eigener Chat):** Startseite/Spielauswahl (3 Hochkant-Kacheln mit Bild-Upload), allgemeine Admin-Seite mit Tabs je Spiel
+  + Tab „Spiele anlegen“, Sound-Fragen im Quiz, Beichten in den Overlay-Umschalter, 9:16-Variante von Spy Master.
+- ✅ **Automatisches Umschalten des Overlays:** `/overlay.html` zeigt je nach `state.activeGame` das Quizbrett (`jeopardy`)
+  oder Spy Master (`spy`). Umschalter: Dropdown „Overlay zeigt“ im Haupt-Moderator-Kopf und Schalter in der Spy-Live-Steuerung;
+  `SPY_START_ROUND` stellt automatisch auf Spy Master. Im OBS reicht also EINE Browser-Quelle (`/overlay.html`).
+  Spy-Overlay ist ein Modul (`games/seduction/spy-overlay.js/.css`, alles unter `#spy` gekapselt); `/games/seduction/overlay.html`
+  zeigt weiterhin nur Spy Master. **Admin neu:** Schritte 1 Spieler / 2 Aussagen (Runden-Tabs, je Spieler Wahrheit 1, Wahrheit 2, Lüge,
+  Auto-Speichern); die Karten-Position der Lüge wird zufällig gewählt (`SPY_SET_ENTRY`, `SPY_SHUFFLE`). Beichten ist noch nicht im Umschalter.
 - ✅ **SPY MASTER** (Social-Seduction-Game, „2 Wahrheiten + 1 Lüge“, Best of 3), Modul in `public/games/seduction/`
   (Ordnername bleibt, Spielname ist im Admin änderbar): **Admin** `/games/seduction/admin.html` (Spieler, Agenten-Charakter,
   Nummer, pro Spieler 3 Runden × 3 Karten, eine als Lüge markieren), **Live-Steuerung** `/games/seduction/moderator.html`,

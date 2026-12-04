@@ -11,21 +11,21 @@
   .phead { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
   .phead .av { width:56px; height:56px; border-radius:10px; border:2px solid var(--pc); object-fit:contain; background:#0a0c1e; image-rendering:pixelated; }
   .phead .nm { font-size:22px; font-weight:800; color:var(--pc); flex:1; min-width:0; }
-  .phead .sc { font-family:'Bebas Neue',sans-serif; font-size:44px; line-height:1; }
+  .phead .sc { font-family:var(--font-display),sans-serif; font-size:44px; line-height:1; }
   .mini { padding:3px 9px; font-size:12px; }
   .cards3 { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   .mc { position:relative; aspect-ratio:5/7; border-radius:12px; padding:6px; background:linear-gradient(145deg, var(--pc), color-mix(in srgb, var(--pc) 55%, #000)); cursor:default; transition:transform .12s, filter .12s; }
   .mc .in { width:100%; height:100%; border-radius:7px; background:#f2ead7; color:#0a0f16; padding:8px 7px; font-size:13px; font-weight:700; line-height:1.2; overflow:hidden; display:flex; flex-direction:column; gap:4px; }
   .mc .in .t { font-family:'Share Tech Mono','Courier New',monospace; font-size:11px; letter-spacing:1px; opacity:.6; }
   .mc.down .in { background:#0b1118; color:#fff; align-items:center; justify-content:center; text-align:center; opacity:.85; }
-  .mc.down .in .big { font-family:'Bebas Neue',sans-serif; font-size:48px; color:var(--pc); line-height:1; }
+  .mc.down .in .big { font-family:var(--font-display),sans-serif; font-size:48px; color:var(--pc); line-height:1; }
   .mc .secret { position:absolute; left:50%; bottom:-10px; transform:translateX(-50%); font-size:11px; font-weight:800; padding:2px 9px; border-radius:10px; white-space:nowrap; }
   .secret.lie { background:#d6261c; color:#fff; } .secret.truth { background:#17603a; color:#cfffe0; }
   .mc.clickable { cursor:pointer; } .mc.clickable:hover { transform:translateY(-4px); filter:brightness(1.12); }
   .mc.clickable.guess { outline:3px dashed #ff3b30; outline-offset:2px; animation:pulse .6s ease-in-out infinite alternate; }
   @keyframes pulse { to { outline-color:#fff; } }
   .mc.v-lie { box-shadow:0 0 0 3px #ff3b30; } .mc.v-truth { box-shadow:0 0 0 3px #2ee06d; }
-  .stamp { position:absolute; top:42%; left:50%; transform:translate(-50%,-50%) rotate(-14deg); font-family:'Bebas Neue',sans-serif; font-size:30px; padding:0 8px; border:4px solid; border-radius:6px; background:rgba(255,255,255,.85); }
+  .stamp { position:absolute; top:42%; left:50%; transform:translate(-50%,-50%) rotate(-14deg); font-family:var(--font-display),sans-serif; font-size:30px; padding:0 8px; border:4px solid; border-radius:6px; background:rgba(255,255,255,.85); }
   .stamp.t { color:#12a150; border-color:#12a150; } .stamp.l { color:#d6261c; border-color:#d6261c; }
 
   .ctl { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
@@ -39,6 +39,9 @@
   .banner.info { background:#1b2250; border:1px solid #3b3f66; }
   .turnbig { font-size:26px; font-weight:800; }
   .kbd { font-family:monospace; background:#262a4d; border-radius:5px; padding:1px 7px; font-size:12px; }
+  .gs { display:flex; border:2px solid #3b3f66; border-radius:10px; overflow:hidden; font-size:13px; }
+  .gs button { border-radius:0; background:#14173a; color:#a9adcf; padding:7px 12px; }
+  .gs button.on { background:#ed8a1f; color:#10131c; }
   .center { display:flex; flex-direction:column; gap:12px; align-items:center; text-align:center; }
 </style>
 </head>
@@ -57,7 +60,7 @@
       <h1 id="h1">SPY MASTER</h1>
       <div class="sub">Live-Steuerung · Overlay: <code>/games/seduction/overlay.html</code> · <a class="back" href="/games/seduction/admin.html">→ Admin (Karten eintragen)</a> · <a class="back" href="/moderator.html">← Hauptspiel</a></div>
     </div>
-    <div id="status"></div>
+    <div class="row"><div id="gameSwitch"></div><div id="status"></div></div>
   </div>
 
   <div class="panel"><div id="controls"></div></div>

@@ -76,7 +76,15 @@ function makeBoard(name, values, categoryCount) {
 // Aus Sicherheitsgründen steht die Lösung (welche Karte die Lüge ist) NUR im Server-State.
 // Overlay/öffentlicher State bekommen über publicSpy() nur das, was schon aufgedeckt wurde.
 const SPY_ROUNDS = 3;
-function emptySpyCards() { return [0, 1, 2].map(() => ({ text: '', lie: false })); }
+// Jede Runde hat genau 3 Karten: 2 Wahrheiten + 1 Lüge. Die Position der Lüge wird zufällig gewählt, damit sie nicht erratbar ist.
+function emptySpyCards() { const li = Math.floor(Math.random() * 3); return [0, 1, 2].map(i => ({ text: '', lie: i === li })); }
+// Sorgt dafür, dass genau eine Karte als Lüge markiert ist
+function normalizeSpyCards(cards) {
+  const lies = cards.map((c, i) => (c.lie ? i : -1)).filter(i => i >= 0);
+  if (lies.length === 1) return;
+  const keep = lies.length ? lies[0] : Math.floor(Math.random() * 3);
+  cards.forEach((c, i) => (c.lie = i === keep));
+}
 function defaultSpy() {
   return {
     version: 2,
@@ -274,6 +282,7 @@ function deepMergeDefaults(loaded) {
       const m = { ...fresh, ...old };
       m.settings = { ...fresh.settings, ...(old.settings || {}) };
       ['flipped', 'verdict', 'asked', 'found'].forEach(k => { m[k] = { ...fresh[k], ...(old[k] || {}) }; });
+      Object.values(m.facts || {}).forEach(rounds => (rounds || []).forEach(cards => Array.isArray(cards) && cards.length === 3 && normalizeSpyCards(cards)));
       merged.games.seduction = m;
     }
   }
@@ -353,6 +362,7 @@ function sdCards(id, round) {
   for (let r = 0; r < SPY_ROUNDS; r++) {
     if (!Array.isArray(f[id][r])) f[id][r] = emptySpyCards();
     for (let i = 0; i < 3; i++) if (!f[id][r][i]) f[id][r][i] = { text: '', lie: false };
+    normalizeSpyCards(f[id][r]);
   }
   return f[id][round];
 }
@@ -922,6 +932,7 @@ function applyAction(action) {
       let r = sdHasPlayer(payload.rightId) ? payload.rightId : null;
       if (l && r && l === r) r = null;
       sd().leftId = l; sd().rightId = r;
+      if (l) sdCards(l, 0); if (r) sdCards(r, 0); // legt alle 3 Runden an
       break;
     }
 
@@ -941,6 +952,27 @@ function applyAction(action) {
       break;
     }
 
+    // Einfache Eingabe: Art der Aussage (t1 / t2 = Wahrheit 1/2, lie = Lüge). Die Karten-Position ergibt sich automatisch.
+    case 'SPY_SET_ENTRY': { // { id, round, kind, text }
+      const r = clampInt(payload.round, 0, SPY_ROUNDS - 1, -1);
+      if (!sdHasPlayer(payload.id) || r < 0) break;
+      const cards = sdCards(payload.id, r), text = String(payload.text || '').slice(0, 220);
+      const lieIdx = cards.findIndex(c => c.lie), truths = [0, 1, 2].filter(i => i !== lieIdx);
+      if (payload.kind === 'lie') cards[lieIdx].text = text;
+      else if (payload.kind === 't1') cards[truths[0]].text = text;
+      else if (payload.kind === 't2') cards[truths[1]].text = text;
+      break;
+    }
+
+    case 'SPY_SHUFFLE': { // { id, round } Lüge an eine andere Position legen (Inhalte tauschen)
+      const r = clampInt(payload.round, 0, SPY_ROUNDS - 1, -1);
+      if (!sdHasPlayer(payload.id) || r < 0) break;
+      const cards = sdCards(payload.id, r), from = cards.findIndex(c => c.lie);
+      const to = [0, 1, 2].filter(i => i !== from)[Math.floor(Math.random() * 2)];
+      const [lie] = cards.splice(from, 1); cards.splice(to, 0, lie); // Lüge wandert, die Reihenfolge der Wahrheiten bleibt
+      break;
+    }
+
     case 'SPY_SET_SETTINGS': { // { questionsPerPlayer?, maxPoints?, wrongPenalty? }
       const st = sd().settings;
       if (payload.questionsPerPlayer !== undefined) st.questionsPerPlayer = clampInt(payload.questionsPerPlayer, 1, 12, st.questionsPerPlayer);
@@ -951,6 +983,7 @@ function applyAction(action) {
 
     case 'SPY_START_ROUND': // Karten erscheinen verdeckt; jetzt müssen alle 6 aufgedeckt werden
       if (sd().phase === 'lobby') { sd().round = 0; sdResetRound(); sd().phase = 'flip'; }
+      state.activeGame = 'spy'; // Haupt-Overlay wechselt automatisch zu Spy Master
       break;
 
     case 'SPY_FLIP': { // { side, index } – Karte aufdecken (Text sichtbar, noch ohne Wahr/Lüge)

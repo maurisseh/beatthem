@@ -34,7 +34,11 @@ function startSpy(onData) {
   $('loginRoot').classList.add('hidden'); $('app').classList.remove('hidden');
   if (spyStarted) return; spyStarted = true;
   refreshSpy(onData);
-  connectLiveState((pub) => { applyThemeColors(pub.settings); if (pub.meta.updatedAt !== lastUpdated) refreshSpy(onData); });
+  connectLiveState((pub) => {
+    applyThemeColors(pub.settings);
+    window.PUB = pub; if (window.onPub) window.onPub(pub); // z. B. für den Overlay-Umschalter
+    if (pub.meta.updatedAt !== lastUpdated) refreshSpy(onData);
+  });
 }
 async function bootCommon(onData) {
   const token = localStorage.getItem('modToken');

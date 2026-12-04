@@ -14,12 +14,9 @@ setInterval(() => {
   const el = document.getElementById('q-timer');
   if (!el || !lastState) return;
   const t = lastState.games.jeopardy.timer;
-  const sec = timerSecondsLeft(t);
-  el.textContent = formatTimer(sec);
-  el.classList.toggle('low', sec <= 5);
-  el.classList.toggle('zero', sec === 0);
+  paintTimer(el, t);
 }, 200);
-// Sobald die Webschrift (Bebas Neue) geladen ist, Kategorien noch einmal exakt einpassen
+// Sobald die Webschrift (Outfit) geladen ist, Kategorien noch einmal exakt einpassen
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (lastState) renderOverlay(lastState); });
 setupStageScaling();
 
@@ -40,6 +37,8 @@ function initStage() {
   roundBadge = document.createElement('div');
   roundBadge.className = 'round-badge';
   stageEl.appendChild(roundBadge);
+
+  SpyOverlay.mount(stageEl); // Spy-Master-Ansicht (wird nur gezeigt, wenn es das aktive Spiel ist)
 
   // Gewinner-Ebene (liegt über allem außer deiner Facecam-Umrandung)
   winnerLayer = document.createElement('div');
@@ -86,6 +85,21 @@ function renderOverlay(state) {
   const jp = state.games.jeopardy;
   applyThemeColors(state.settings);
   applyGlowSettings(state.settings);
+
+  // Aktives Spiel bestimmt, was im Overlay zu sehen ist (Umschalten im Moderator)
+  const spyOn = state.activeGame === 'spy' && !!state.games.seduction && state.games.seduction.version === 2;
+  boardLayer.classList.toggle('hidden', spyOn || !!jp.activeQuestion);
+  questionLayer.classList.toggle('hidden', spyOn);
+  roundBadge.classList.toggle('hidden', spyOn);
+  winnerLayer.classList.toggle('hidden', spyOn);
+  SpyOverlay.setVisible(spyOn);
+  if (spyOn) {
+    Stage.update({ ...state, players: [] }); // nur Logo + Facecam-Rahmen, keine Avatar-Slots unten
+    SpyOverlay.render(state);
+    // laufende Gewinner-Animation des Quizbretts sauber beenden
+    renderWinner({ ...state, games: { ...state.games, jeopardy: { ...jp, winnerShown: false } } });
+    return;
+  }
 
   roundBadge.textContent = (currentBoard(state).name || '').toUpperCase(); // Name des Bretts
 
@@ -172,7 +186,7 @@ function renderQuestion(state) {
   const { q } = found;
 
   const card = document.createElement('div');
-  card.className = 'question-card question-overlay';
+  card.className = 'question-card question-overlay' + (jp.timer && jp.timer.visible ? ' has-timer' : '');
   card.innerHTML = `
     <div class="question-value">${q.value} PUNKTE</div>
     ${jp.timer && jp.timer.visible ? `<div class="q-timer" id="q-timer">${formatTimer(timerSecondsLeft(jp.timer))}</div>` : ''}
@@ -182,6 +196,9 @@ function renderQuestion(state) {
     ${jp.showAnswer ? `<div class="answer-text">${escapeHtml(q.answer || '(Keine Antwort hinterlegt)')}</div>` : ''}
   `;
   questionLayer.appendChild(card);
+  const qt = card.querySelector('.question-text');
+  if (qt) { const hasImg = !!card.querySelector('.question-img'); qt.style.maxHeight = hasImg ? '150px' : '300px'; fitText(qt, hasImg ? 44 : 60, 26); }
+  const tm = card.querySelector('#q-timer'); if (tm) paintTimer(tm, jp.timer);
 }
 
 // ---------------- Gewinner-Animation ----------------

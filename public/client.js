@@ -21,6 +21,10 @@ function applyThemeColors(settings) {
   root.style.setProperty('--color-text', settings.boardTextColor);
   // Kategorie-Kopfzeilen: eigene Farbe, sonst wie das Brett
   root.style.setProperty('--color-category', settings.categoryColor || settings.primaryColor);
+  // RGB-Tripel für halbtransparente Glas-Flächen (rgba(var(--primary-rgb), .6)); funktioniert auch in älteren OBS-Browsern
+  root.style.setProperty('--primary-rgb', hexToRgbTriplet(settings.primaryColor));
+  root.style.setProperty('--secondary-rgb', hexToRgbTriplet(settings.secondaryColor));
+  root.style.setProperty('--category-rgb', hexToRgbTriplet(settings.categoryColor || settings.primaryColor));
 }
 
 function applyGlowSettings(settings) {
@@ -47,6 +51,31 @@ function timerSecondsLeft(timer) {
   let ms = timer.remainingMs;
   if (timer.running) ms = Math.max(0, timer.remainingMs - (Date.now() + clockOffset - timer.startedAt));
   return Math.ceil(ms / 1000);
+}
+// Anteil der Restzeit (0..1) für den Timer-Ring
+function timerFraction(timer) {
+  if (!timer || !timer.duration) return 0;
+  let ms = timer.remainingMs;
+  if (timer.running) ms = Math.max(0, timer.remainingMs - (Date.now() + clockOffset - timer.startedAt));
+  return Math.max(0, Math.min(1, ms / (timer.duration * 1000)));
+}
+// Timer-Element aktualisieren (Text, Ring, Warnfarbe)
+function paintTimer(el, timer) {
+  const sec = timerSecondsLeft(timer);
+  el.textContent = formatTimer(sec);
+  el.style.setProperty('--p', timerFraction(timer).toFixed(3));
+  el.classList.toggle('low', sec <= 5);
+  el.classList.toggle('zero', sec === 0);
+}
+// Text automatisch so groß wie möglich (max) bis lesbar (min), damit er in die Box passt
+function fitText(el, maxPx, minPx) {
+  if (!el) return;
+  let fs = maxPx;
+  el.style.fontSize = fs + 'px';
+  let guard = 60;
+  while (guard-- > 0 && fs > minPx && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) {
+    fs -= 2; el.style.fontSize = fs + 'px';
+  }
 }
 function formatTimer(sec) { return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
 

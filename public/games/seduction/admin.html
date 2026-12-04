@@ -6,17 +6,37 @@
 <title>Spy Master — Admin</title>
 <link rel="stylesheet" href="/style.css" />
 <style>
-  .pcol { border:2px solid var(--pc); border-radius:12px; padding:14px 16px; background:rgba(255,255,255,.03); }
-  .pcol > h3 { font-size:22px; color:var(--pc); margin-bottom:10px; }
-  .roundbox { border-top:1px solid #3b3f66; padding-top:10px; margin-top:12px; }
-  .roundbox h4 { margin:0 0 8px; font-family:'Bebas Neue',sans-serif; font-size:19px; letter-spacing:1px; display:flex; gap:10px; align-items:center; }
-  .cardrow { display:grid; grid-template-columns:70px 1fr; gap:8px; align-items:center; margin-bottom:7px; }
-  .cardrow input[type=text] { width:100%; }
-  .tag { font-size:12px; font-weight:700; text-align:center; padding:6px 4px; border-radius:8px; cursor:pointer; user-select:none; border:2px solid #3b3f66; color:#a9adcf; background:#14173a; }
-  .tag.lie { background:#a8321f; border-color:#ff6a4d; color:#fff; }
-  .tag.truth { background:#17603a; border-color:#2ee06d; color:#fff; }
-  .av { width:64px; height:64px; border-radius:10px; border:2px solid #3b3f66; object-fit:contain; background:#0a0c1e; image-rendering:pixelated; }
-  .hint-box { font-size:13px; color:#a9adcf; line-height:1.5; }
+  .how { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+  @media (max-width: 800px) { .how { grid-template-columns:1fr; } }
+  .how div { background:#14173a; border:1px solid #3b3f66; border-radius:12px; padding:10px 14px; font-size:14px; }
+  .how b { color:#fff; }
+  .num { display:inline-flex; width:26px; height:26px; border-radius:50%; background:#ed8a1f; color:#10131c; font-weight:800; align-items:center; justify-content:center; margin-right:8px; }
+  h2 .num { background:linear-gradient(135deg,var(--c1),var(--c2)); }
+
+  .pcard { border:2px solid var(--pc); border-radius:14px; padding:14px 16px; background:rgba(255,255,255,.03); }
+  .pcard .lbl { font-family:var(--font-display),sans-serif; font-size:20px; letter-spacing:1px; color:var(--pc); margin-bottom:8px; }
+  .pcard select, .pcard input[type=text] { width:100%; }
+  .avbox { display:flex; gap:12px; align-items:center; margin-top:12px; }
+  .av { width:84px; height:84px; flex:none; border-radius:12px; border:2px dashed #3b3f66; object-fit:contain; background:#0a0c1e; image-rendering:pixelated; display:flex; align-items:center; justify-content:center; color:#6a6f9c; font-size:12px; text-align:center; }
+  .filebtn { display:inline-block; background:#262a4d; border:1px solid #3b3f66; padding:8px 12px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; }
+  .filebtn:hover { background:#323761; }
+  .filebtn input { display:none; }
+
+  .tabs2 { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+  .tab2 { background:#262a4d; color:#fff; border:2px solid #3b3f66; padding:10px 20px; font-size:15px; }
+  .tab2.active { background:linear-gradient(135deg,var(--c1),var(--c2)); border-color:transparent; color:#0a0f16; }
+  .tab2 .ck { margin-left:6px; font-size:12px; }
+  .field { margin-bottom:12px; }
+  .field label { display:flex; justify-content:space-between; font-size:13px; font-weight:700; margin-bottom:4px; }
+  .field.t label { color:#5fe39a; } .field.l label { color:#ff7b6b; }
+  .field input { width:100%; padding:11px 12px; font-size:15px; border-left:5px solid; }
+  .field.t input { border-left-color:#2ee06d; } .field.l input { border-left-color:#ff4d4d; }
+  .field .cnt { font-weight:400; color:#6a6f9c; font-size:11px; }
+  .savebar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:6px; }
+  #saved { font-size:13px; color:#5fe39a; opacity:0; transition:opacity .3s; } #saved.on { opacity:1; }
+  .note { font-size:13px; color:#a9adcf; line-height:1.5; }
+  details.panel > summary { cursor:pointer; font-family:var(--font-display),sans-serif; font-size:22px; letter-spacing:1px; }
+  .miss { color:#ffb347; font-size:13px; margin-top:6px; }
 </style>
 </head>
 <body class="moderator-body">
@@ -31,34 +51,46 @@
 <div id="app" class="hidden">
   <div class="topbar">
     <div>
-      <h1 id="h1">SPY MASTER — ADMIN</h1>
-      <div class="sub">Vorbereitung: Spieler, Agenten-Charaktere und alle Wahrheiten/Lügen eintragen · <a class="back" href="/games/seduction/moderator.html">→ Live-Steuerung</a> · <a class="back" href="/moderator.html">← Hauptspiel</a></div>
+      <h1 id="h1">SPY MASTER</h1>
+      <div class="sub"><a class="back" href="/moderator.html">← Hauptspiel</a></div>
     </div>
-    <div id="ready"></div>
+    <div class="row"><span id="ready"></span><a href="/games/seduction/moderator.html"><button class="btn-primary">Weiter zur Live-Steuerung →</button></a></div>
+  </div>
+
+  <div class="how">
+    <div><span class="num">1</span><b>Spieler wählen</b><br>Zwei Spieler, Bild und Nummer.</div>
+    <div><span class="num">2</span><b>Aussagen eintragen</b><br>Pro Runde je Spieler: 2 Wahrheiten + 1 Lüge.</div>
+    <div><span class="num">3</span><b>Live-Steuerung öffnen</b><br>Dort läuft das Spiel im Stream.</div>
   </div>
 
   <div class="panel">
-    <h2>Allgemein</h2>
-    <div class="row">
-      <div><label>Spielname (erscheint im Overlay)</label><input type="text" id="title" maxlength="40" style="width:260px" onchange="act('SPY_SET_TITLE',{title:this.value})"></div>
-      <div><label>Fragen pro Spieler / Runde</label><input type="number" id="qpp" min="1" max="12" style="width:90px" onchange="act('SPY_SET_SETTINGS',{questionsPerPlayer:this.value})"></div>
-      <div><label>Höchstpunkte (0 Fragen gestellt)</label><input type="number" id="maxp" min="1" max="100" style="width:90px" onchange="act('SPY_SET_SETTINGS',{maxPoints:this.value})"></div>
+    <h2><span class="num">1</span>Spieler</h2>
+    <div class="cols" id="players"></div>
+    <div class="row" style="margin-top:12px;">
+      <input type="text" id="newName" placeholder="Neuer Spieler (Name)" maxlength="24" style="width:220px" onkeydown="if(event.key==='Enter')addPlayer()">
+      <button class="btn-secondary" onclick="addPlayer()">＋ Spieler anlegen</button>
+      <span class="note">Der neue Spieler erscheint dann in den Auswahllisten.</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2><span class="num">2</span>Aussagen</h2>
+    <div class="tabs2" id="tabs"></div>
+    <div class="cols" id="round"></div>
+    <div class="savebar"><span id="saved">✔ Gespeichert</span><span class="note">Alles wird automatisch gespeichert. Auf welcher Karte die Lüge liegt, wird zufällig gemischt – darum musst du dich nicht kümmern.</span></div>
+    <div id="missing" class="miss"></div>
+  </div>
+
+  <details class="panel">
+    <summary>⚙ Einstellungen (optional)</summary>
+    <div class="row" style="margin-top:12px;">
+      <div><label>Spielname im Overlay</label><input type="text" id="title" maxlength="40" style="width:240px" onchange="act('SPY_SET_TITLE',{title:this.value})"></div>
+      <div><label>Fragen pro Spieler und Runde</label><input type="number" id="qpp" min="1" max="12" style="width:90px" onchange="act('SPY_SET_SETTINGS',{questionsPerPlayer:this.value})"></div>
+      <div><label>Höchstpunkte</label><input type="number" id="maxp" min="1" max="100" style="width:90px" onchange="act('SPY_SET_SETTINGS',{maxPoints:this.value})"></div>
       <div><label>Minuspunkte bei falschem Tipp</label><input type="number" id="pen" min="0" max="100" style="width:90px" onchange="act('SPY_SET_SETTINGS',{wrongPenalty:this.value})"></div>
     </div>
-    <p class="hint-box" style="margin:10px 0 0;">Punkte pro richtigem Tipp = Höchstpunkte − Anzahl der Fragen, die der Tippende in der Runde schon gestellt hat
-      (Beispiel 10 / 5 Fragen: 10, 9, 8, 7, 6). Vorschlag: <b>5 Fragen pro Spieler</b> → 10 Fragerunden pro Runde, die Punkte bleiben interessant (≥ 6).</p>
-  </div>
-
-  <div class="panel">
-    <h2>Spieler</h2>
-    <div class="row" style="margin-bottom:6px;">
-      <label style="margin:0;color:var(--c1);font-weight:800;">Links (Orange)</label><select id="selLeft" onchange="setPlayers()"></select>
-      <label style="margin:0 0 0 14px;color:var(--c2);font-weight:800;">Rechts (Teal)</label><select id="selRight" onchange="setPlayers()"></select>
-    </div>
-    <div class="sub">Spieler legst du im Hauptspiel an (Tab „Spieler“) – oder lade hier den Agenten-Charakter hoch.</div>
-  </div>
-
-  <div class="cols" id="setup"></div>
+    <p class="note" style="margin:10px 0 0;">Ein richtiger Tipp bringt „Höchstpunkte minus eigene bereits gestellte Fragen“ (10, 9, 8, 7, 6 …). Empfehlung: 5 Fragen pro Spieler.</p>
+  </details>
 </div>
 <script src="/client.js"></script>
 <script src="/games/seduction/common.js"></script>

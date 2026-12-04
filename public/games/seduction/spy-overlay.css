@@ -1,0 +1,153 @@
+/* Spy Master Overlay — „Liquid Glass Agent“: dunkles Milchglas, Neon-Lichtkanten (Orange vs. Türkis), HUD-Schrift.
+   Alles unter #spy gekapselt. Kein color-mix (ältere OBS-Browser): Farben als RGB-Tripel. */
+#spy {
+  --c1: #ff8a1f; --c2: #17c3b2; --c1-rgb: 255,138,31; --c2-rgb: 23,195,178;
+  --glass: linear-gradient(165deg, rgba(255,255,255,.17), rgba(255,255,255,.04) 50%, rgba(255,255,255,.02)), rgba(7,11,24,.74);
+  --hi: inset 0 1px 0 rgba(255,255,255,.4), inset 0 -16px 30px rgba(0,0,0,.28);
+  --mono: var(--font-mono, 'JetBrains Mono', 'Share Tech Mono', monospace);
+  --disp: var(--font-display, 'Outfit', 'Inter', sans-serif);
+  position: absolute; inset: 0; pointer-events: none;
+}
+#spy .side { position: absolute; top: 170px; width: 722px; height: 900px; --pc: var(--c1); --pc-rgb: var(--c1-rgb); transition: opacity .4s, filter .4s; }
+#spy .side.left { left: 40px; --pc: var(--c1); --pc-rgb: var(--c1-rgb); }
+#spy .side.right { right: 40px; --pc: var(--c2); --pc-rgb: var(--c2-rgb); }
+#spy .side.dim { opacity: .5; filter: grayscale(.5); }
+
+/* ---- Kopf: Avatar, Agent-Nr, Name, Punkte ---- */
+#spy .head { display: flex; gap: 22px; align-items: flex-start; height: 220px; }
+#spy .side.right .head { flex-direction: row-reverse; text-align: right; }
+#spy .avatar {
+  width: 220px; height: 220px; flex: none; position: relative; border-radius: 34px; overflow: hidden;
+  border: 3px solid var(--pc); background: var(--glass);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: var(--hi), 0 12px 30px rgba(0,0,0,.55), 0 0 32px rgba(var(--pc-rgb), .5);
+}
+#spy .avatar img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+#spy .avatar .ph { font-family: var(--disp); font-weight: 800; font-size: 120px; color: var(--pc); opacity: .5; }
+#spy .side.turn .avatar { animation: spy-flash .7s ease-in-out infinite alternate; }
+@keyframes spy-flash {
+  from { box-shadow: var(--hi), 0 0 0 0 var(--pc), 0 0 16px 2px var(--pc); transform: scale(1); }
+  to   { box-shadow: var(--hi), 0 0 0 6px var(--pc), 0 0 54px 14px var(--pc); transform: scale(1.035); }
+}
+#spy .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+#spy .agent-no {
+  font-family: var(--mono); font-weight: 700; font-size: 22px; letter-spacing: .22em; color: var(--pc); align-self: flex-start;
+  padding: 3px 16px; border-radius: 999px; background: rgba(var(--pc-rgb), .14); border: 1px solid rgba(var(--pc-rgb), .7);
+  box-shadow: 0 0 16px rgba(var(--pc-rgb), .3);
+}
+#spy .side.right .agent-no { align-self: flex-end; }
+#spy .pname {
+  font-family: var(--disp); font-weight: 800; font-size: 46px; line-height: 1.1; color: #fff; padding: 8px 22px; border-radius: 22px;
+  background: var(--glass); border: 1px solid rgba(255,255,255,.22); box-shadow: var(--hi), 0 8px 22px rgba(0,0,0,.45);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#spy .side.turn .pname { background: linear-gradient(180deg, rgba(255,255,255,.4), rgba(255,255,255,0) 60%), var(--pc); color: #06121a; border-color: transparent; box-shadow: 0 0 30px rgba(var(--pc-rgb), .6); }
+#spy .stats { display: flex; gap: 12px; align-items: stretch; }
+#spy .side.right .stats { flex-direction: row-reverse; }
+#spy .score {
+  font-family: var(--disp); font-weight: 800; font-size: 84px; line-height: 1; color: #fff; min-width: 130px; text-align: center; padding: 0 20px 4px;
+  border-radius: 22px; background: var(--glass); border: 1px solid rgba(var(--pc-rgb), .8); box-shadow: var(--hi), 0 0 24px rgba(var(--pc-rgb), .35);
+}
+#spy .score.pop { animation: spy-scorepop .8s ease-out; }
+@keyframes spy-scorepop { 30% { transform: scale(1.3); color: #2ee06d; } }
+#spy .worth {
+  font-family: var(--mono); font-weight: 700; font-size: 18px; letter-spacing: .1em; color: #cfd6f7; padding: 4px 16px; border-radius: 22px;
+  background: rgba(255,255,255,.06); border: 1px dashed rgba(var(--pc-rgb), .8); display: flex; flex-direction: column; justify-content: center; line-height: 1.15; text-align: center;
+}
+#spy .worth b { font-size: 44px; color: var(--pc); font-family: var(--disp); font-weight: 800; letter-spacing: 0; }
+
+/* ---- Dossier-Karten (hochkant, 3 pro Spieler) ---- */
+#spy .cards { position: absolute; top: 246px; left: 0; right: 0; display: flex; gap: 16px; perspective: 1400px; }
+#spy .card { position: relative; width: 230px; height: 372px; opacity: 0; transform: translateY(40px) scale(.92); transition: opacity .5s, transform .5s; }
+#spy .cards.show .card { opacity: 1; transform: none; }
+#spy .cards.show .card:nth-child(2) { transition-delay: .12s; }
+#spy .cards.show .card:nth-child(3) { transition-delay: .24s; }
+#spy .inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .85s cubic-bezier(.3,1.2,.4,1); }
+#spy .card.flipped .inner { transform: rotateY(180deg); }
+#spy .face {
+  position: absolute; inset: 0; border-radius: 30px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; padding: 0;
+  background: var(--glass); border: 1px solid rgba(255,255,255,.26);
+  box-shadow: var(--hi), 0 14px 32px rgba(0,0,0,.6), 0 0 26px rgba(var(--pc-rgb), .38);
+}
+#spy .panel { position: relative; width: 100%; height: 100%; overflow: hidden; }
+/* Rückseite: verdeckt, Emblem + große Nummer */
+#spy .back .panel {
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 22px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, transparent 1px 22px),
+    radial-gradient(circle at 50% 36%, rgba(var(--pc-rgb), .30), transparent 70%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+}
+#spy .back .emblem { width: 120px; height: 120px; filter: drop-shadow(0 0 10px var(--pc)); }
+#spy .back .lbl { font-family: var(--mono); font-weight: 700; font-size: 20px; letter-spacing: .26em; color: #fff; opacity: .9; }
+#spy .back .num { font-family: var(--disp); font-weight: 800; font-size: 104px; line-height: .9; color: var(--pc); text-shadow: 0 0 22px rgba(var(--pc-rgb), .7); }
+#spy .back .stamp { position: absolute; bottom: 18px; font-family: var(--mono); font-weight: 700; font-size: 15px; letter-spacing: .24em; color: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.4); padding: 2px 10px; border-radius: 6px; }
+#spy .back .panel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.14) 48%, transparent 60%); background-size: 250% 100%; animation: spy-sheen 5s linear infinite; }
+@keyframes spy-sheen { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+/* Vorderseite: Fakt in großer, automatisch eingepasster Schrift */
+#spy .front { transform: rotateY(180deg); }
+#spy .front .panel { display: flex; flex-direction: column; color: #fff; }
+#spy .front .bar {
+  font-family: var(--mono); font-weight: 700; font-size: 18px; letter-spacing: .2em; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center;
+  color: var(--pc); background: rgba(var(--pc-rgb), .16); border-bottom: 1px solid rgba(var(--pc-rgb), .55);
+}
+#spy .front .bar b { font-family: var(--disp); font-weight: 800; font-size: 30px; letter-spacing: 0; }
+#spy .front .body {
+  flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 16px 16px;
+  font-family: var(--disp); font-weight: 700; line-height: 1.16; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.5);
+}
+#spy .front .foot { font-family: var(--mono); font-weight: 700; font-size: 12px; letter-spacing: .22em; color: rgba(255,255,255,.5); text-align: center; padding: 8px 4px 10px; border-top: 1px dashed rgba(255,255,255,.22); }
+#spy .verdict-stamp {
+  position: absolute; left: 50%; top: 78%; transform: translate(-50%,-50%) rotate(-10deg) scale(2.4); opacity: 0;
+  font-family: var(--disp); font-weight: 900; font-size: 54px; letter-spacing: .06em; padding: 0 18px; border: 5px solid; border-radius: 16px;
+  background: rgba(6,10,24,.9); white-space: nowrap; transition: opacity .35s, transform .35s cubic-bezier(.2,1.5,.4,1);
+}
+#spy .card.v-truth .verdict-stamp { color: #34e08a; border-color: #34e08a; opacity: 1; transform: translate(-50%,-50%) rotate(-10deg) scale(1); box-shadow: 0 0 30px rgba(52,224,138,.55); }
+#spy .card.v-lie .verdict-stamp { color: #ff5a4f; border-color: #ff5a4f; opacity: 1; transform: translate(-50%,-50%) rotate(-10deg) scale(1); box-shadow: 0 0 30px rgba(255,90,79,.6); }
+#spy .card.v-truth .front { box-shadow: var(--hi), 0 0 0 3px #34e08a, 0 0 40px rgba(52,224,138,.5); }
+#spy .card.v-lie .front { box-shadow: var(--hi), 0 0 0 3px #ff5a4f, 0 0 40px rgba(255,90,79,.55); }
+#spy .card.v-lie { animation: spy-shake .5s .5s 1; }
+@keyframes spy-shake { 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+#spy .card.target .inner { animation: spy-target-pulse .6s ease-in-out infinite alternate; }
+@keyframes spy-target-pulse { to { filter: brightness(1.35) drop-shadow(0 0 14px #ff3b30); } }
+
+/* ---- Buzzer ---- */
+#spy .buzzer { position: absolute; top: 686px; width: 160px; height: 160px; border-radius: 50%; transition: transform .15s, filter .3s; }
+#spy .side.left .buzzer { left: 282px; }
+#spy .side.right .buzzer { right: 282px; }
+#spy .buzzer::before { content: ''; position: absolute; inset: -16px; border-radius: 50%; background: var(--glass); border: 1px solid rgba(255,255,255,.3); box-shadow: var(--hi), 0 10px 24px rgba(0,0,0,.6); }
+#spy .buzzer i { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #ff9a8f, #e5342b 52%, #8d0d09); box-shadow: inset 0 2px 0 rgba(255,255,255,.5), 0 8px 0 #6a0a07, 0 12px 22px rgba(0,0,0,.6); }
+#spy .buzzer.off { filter: grayscale(.9) brightness(.55); }
+#spy .buzzer.pressed { transform: translateY(8px); filter: none; }
+#spy .buzzer.pressed i { box-shadow: 0 0 0 4px #fff, 0 0 60px 20px rgba(255,60,40,.95); animation: spy-ring .5s ease-out infinite; }
+@keyframes spy-ring { to { box-shadow: 0 0 0 26px rgba(255,60,40,0), 0 0 60px 20px rgba(255,60,40,.5); } }
+
+/* ---- Mitte: Titel, Runde, Status ---- */
+#spy .mid { position: absolute; left: 790px; width: 340px; top: 190px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+#spy .title { font-family: var(--disp); font-weight: 900; font-size: 66px; line-height: 1; letter-spacing: .05em; text-align: center; background: linear-gradient(90deg, var(--c1), var(--c2)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 12px rgba(0,0,0,.7)); }
+#spy .tag { font-family: var(--mono); font-weight: 700; font-size: 22px; letter-spacing: .24em; color: #fff; background: var(--glass); border: 1px solid rgba(255,255,255,.3); padding: 6px 22px; border-radius: 999px; text-align: center; box-shadow: var(--hi); }
+#spy .roundno { font-family: var(--disp); font-weight: 900; font-size: 104px; line-height: .95; color: #fff; text-shadow: 0 4px 22px rgba(0,0,0,.8); text-align: center; }
+#spy .roundno small { display: block; font-family: var(--mono); font-weight: 700; font-size: 22px; letter-spacing: .4em; color: #aab3e0; }
+#spy .turnbox { font-family: var(--disp); font-weight: 800; font-size: 28px; letter-spacing: .04em; text-align: center; color: #06121a; background: linear-gradient(180deg, rgba(255,255,255,.45), rgba(255,255,255,0) 60%), var(--tc, #fff); padding: 10px 22px; border-radius: 999px; box-shadow: 0 0 26px rgba(255,255,255,.2); }
+#spy .qcount { display: flex; gap: 18px; font-family: var(--mono); font-weight: 700; font-size: 26px; color: #fff; }
+#spy .qcount span { padding: 4px 16px; border-radius: 999px; background: var(--glass); border: 1px solid rgba(var(--pc-rgb), .8); }
+#spy .exhausted { font-family: var(--mono); font-weight: 700; font-size: 20px; color: #ffd24a; background: rgba(255,210,74,.1); padding: 8px 16px; border-radius: 16px; border: 1px dashed #ffd24a; text-align: center; }
+#spy .overlay-msg { position: absolute; left: 770px; width: 380px; top: 440px; text-align: center; opacity: 0; transform: scale(.7); transition: opacity .25s, transform .3s cubic-bezier(.2,1.5,.4,1); z-index: 20; }
+#spy .overlay-msg.show { opacity: 1; transform: none; }
+#spy .buzz-big { font-family: var(--disp); font-weight: 900; font-size: 84px; white-space: nowrap; line-height: 1; color: #fff; background: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 55%), #d6261c; border-radius: 28px; padding: 8px 14px; box-shadow: 0 0 50px rgba(255,50,40,.9); animation: spy-blink .5s steps(2) infinite; }
+@keyframes spy-blink { 50% { background: #8d0d09; } }
+#spy .buzz-who { margin-top: 12px; font-family: var(--disp); font-weight: 800; font-size: 40px; color: #fff; background: var(--glass); border: 3px solid var(--wc, #fff); border-radius: 24px; padding: 10px 14px; box-shadow: var(--hi); }
+#spy .buzz-who small { display: block; font-family: var(--mono); font-weight: 700; font-size: 20px; color: #ffd24a; letter-spacing: .16em; margin-top: 4px; }
+#spy .res { font-family: var(--disp); font-weight: 900; font-size: 70px; line-height: 1.05; padding: 12px 18px; border-radius: 28px; color: #fff; border: 3px solid rgba(255,255,255,.8); }
+#spy .res.ok { background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0) 55%), #12a150; box-shadow: 0 0 44px rgba(46,224,109,.8); }
+#spy .res.no { background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,0) 55%), #c0281f; box-shadow: 0 0 44px rgba(255,70,60,.8); }
+#spy .res small { display: block; font-family: var(--mono); font-weight: 700; font-size: 22px; letter-spacing: .12em; }
+#spy .vignette { position: absolute; inset: 0; box-shadow: inset 0 0 220px 60px rgba(255,30,20,.0); transition: box-shadow .2s; pointer-events: none; z-index: 15; }
+#spy .vignette.on { animation: spy-vig .5s steps(2) infinite; }
+@keyframes spy-vig { 0% { box-shadow: inset 0 0 200px 50px rgba(255,30,20,.55); } 50% { box-shadow: inset 0 0 120px 20px rgba(255,30,20,.15); } }
+#spy .final { position: absolute; left: 540px; width: 840px; top: 250px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .6s; z-index: 18; }
+#spy .final.show { opacity: 1; }
+#spy .final .f1 { font-family: var(--mono); font-weight: 700; font-size: 34px; letter-spacing: .3em; color: #fff; text-shadow: 0 2px 12px #000; }
+#spy .final .f2 { font-family: var(--disp); font-weight: 900; font-size: 190px; line-height: 1; margin: 6px 0; color: var(--wc, #fff); text-shadow: 0 0 40px var(--wc, #fff), 0 6px 18px #000; animation: spy-glow 1.2s ease-in-out infinite alternate; }
+#spy .final .f3 { font-family: var(--disp); font-weight: 800; font-size: 80px; color: #fff; text-shadow: 0 4px 14px #000; }
+@keyframes spy-glow { to { filter: brightness(1.3); transform: scale(1.04); } }

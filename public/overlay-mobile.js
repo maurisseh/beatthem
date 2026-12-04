@@ -122,6 +122,7 @@ function renderMiddle(state) {
     ${jp.showAnswer ? `<div class="answer-text">${escapeHtml(q.answer || '(Keine Antwort hinterlegt)')}</div>` : ''}
   `;
   middleEl.appendChild(card);
+  const tm = card.querySelector('#q-timer'); if (tm) paintTimer(tm, jp.timer);
 }
 
 // ---------- Gewinner (schlicht: Titel, großer Avatar, Konfetti) ----------
@@ -262,8 +263,5 @@ connectLiveState((s) => { lastState = s; render(s); });
 setInterval(() => {
   const el = document.getElementById('q-timer');
   if (!el || !lastState) return;
-  const sec = timerSecondsLeft(lastState.games.jeopardy.timer);
-  el.textContent = formatTimer(sec);
-  el.classList.toggle('low', sec <= 5);
-  el.classList.toggle('zero', sec === 0);
+  paintTimer(el, lastState.games.jeopardy.timer);
 }, 200);
