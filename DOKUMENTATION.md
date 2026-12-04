@@ -11,17 +11,26 @@ Dieser Block wird am Ende jeder Arbeits-Session aktualisiert. Er ist dafür da,
 dass ein neuer Claude-Chat (oder du selbst) in 10 Sekunden weiß, woran gerade
 gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 
-**Zuletzt aktualisiert:** nach dem **Liquid-Glass-Redesign** aller Overlays (Roadmap-Punkt „Neues Design“ erledigt)
+**Zuletzt aktualisiert:** nach der **Startseite / Spielauswahl** (Roadmap-Punkt erledigt; davor: Liquid-Glass-Redesign)
 
 **Funktioniert gerade:**
-- ✅ **LIQUID-GLASS-DESIGN (neu):** `public/style.css` komplett neu (Milchglas-Verläufe, Lichtkanten, große Rundungen, Schrift Outfit/Inter/JetBrains Mono,
+- ✅ **STARTSEITE / SPIELAUSWAHL (neu):** `/` bzw. `/index.html` (vorher führte `/` zum Moderator) mit `public/home/home.css` + `home.js`,
+  Server-Teil als eigenes Modul `server-home.js` (in server.js: `require`, `defaultState().home`, `home.ensureHome(merged)` am Ende von
+  `deepMergeDefaults`, `home.applyHomeAction()` ganz oben in `applyAction`, `key === 'home'` im `slimReplacer`, Route `GET /media/home/<id>?v=<imageVer>`).
+  3 Hochkant-Kacheln (2:3, Liquid Glass, Maus-Neigung + Glanzpunkt): Quiz → `/moderator.html`, Beichten → `/games/beichten/moderator.html`,
+  Spy Master → `/games/seduction/moderator.html`. „Bilder bearbeiten“: Upload (auch Drag & Drop, im Browser auf max. 900×1350 verkleinert, JPEG;
+  PNG mit Transparenz bleibt PNG), Entfernen, Ausschnitt (`focusY`), eigener Titel (leer = Standard; Spy nimmt sonst den Spy-Admin-Titel,
+  wenn ≠ „SPY MASTER“). Login = derselbe `modToken` wie Moderator/Spy. State `home.tiles[{id,title,image,imageVer,focusY}]`
+  (`id`: quiz|beichten|spy); Bilder nie per SSE, aber im Backup (`?full=1`) enthalten. Actions `HOME_SET_TILE_IMAGE {id,image}` (`image:''` = entfernen),
+  `HOME_SET_TILE {id,title?,focusY?}`. Handy: Kacheln untereinander (3:4). Ohne Bild: Farbwelt + Icon je Spiel.
+- ✅ **LIQUID-GLASS-DESIGN:** `public/style.css` komplett neu (Milchglas-Verläufe, Lichtkanten, große Rundungen, Schrift Outfit/Inter/JetBrains Mono,
   Variable `--font-display`). Farben kommen jetzt auch als RGB-Tripel (`--primary-rgb/--secondary-rgb/--category-rgb`, gesetzt in `applyThemeColors`),
   damit halbtransparente Flächen ohne `color-mix()` funktionieren (ältere OBS-Browser). Transparenter OBS-Hintergrund → Glas wird mit Verläufen/Schatten
   „gefälscht“, `backdrop-filter` wirkt nur über Hintergrundbildern. Cam-Platz (Facecam-Fenster) bleibt immer unverändert und transparent.
   Quizbrett 16:9 + 9:16: Fragetext passt sich automatisch an (`fitText()` in client.js; mobil weiterhin Stufen), **Timer ist jetzt ein Ring**
   (`paintTimer()`, CSS-Var `--p`). Spy Master: neues Agenten-Glas-Layout, Karten 230×372, große Schrift mit `fitText` (20–48 px), Neon Orange vs. Türkis
   (`spy-overlay.css`, RGB-Variablen `--c1-rgb/--c2-rgb/--pc-rgb`). Moderator/Admin-Seiten erben das neue Stylesheet.
-  **Nächste Roadmap-Punkte (je ein eigener Chat):** Startseite/Spielauswahl (3 Hochkant-Kacheln mit Bild-Upload), allgemeine Admin-Seite mit Tabs je Spiel
+  **Nächste Roadmap-Punkte (je ein eigener Chat):** allgemeine Admin-Seite mit Tabs je Spiel
   + Tab „Spiele anlegen“, Sound-Fragen im Quiz, Beichten in den Overlay-Umschalter, 9:16-Variante von Spy Master.
 - ✅ **Automatisches Umschalten des Overlays:** `/overlay.html` zeigt je nach `state.activeGame` das Quizbrett (`jeopardy`)
   oder Spy Master (`spy`). Umschalter: Dropdown „Overlay zeigt“ im Haupt-Moderator-Kopf und Schalter in der Spy-Live-Steuerung;
@@ -635,6 +644,7 @@ node server.js
 Keine Installation von Paketen nötig. Standardmäßig auf Port 3000
 (`PORT`-Umgebungsvariable überschreibbar).
 
+- Startseite / Spielauswahl: `http://localhost:3000/` (bzw. `/index.html`)
 - Moderator: `http://localhost:3000/moderator.html`
 - Overlay (für OBS Browser-Quelle): `http://localhost:3000/overlay.html`
 

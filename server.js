@@ -6,6 +6,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const home = require('./server-home'); // Startseite / Spielauswahl
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -183,6 +184,7 @@ function defaultState() {
       { id: uid(), name: 'Spieler 3', score: 0, color: '#2ecc71', side: 'left', avatar: '' }
     ],
     soundboard: { sounds: [] }, // { id, name, dataUrl }
+    home: home.defaultHome(),   // Startseite: Kachelbilder/-titel (Bilder nur über /media/home/<id>)
     soundTrigger: null // { id, ts } — transientes Signal ans Overlay: "spiel diesen Sound ab"
   };
 }
@@ -307,6 +309,7 @@ function deepMergeDefaults(loaded) {
     });
   });
   if (!J.boards.some(b => b.id === J.activeBoardId)) J.activeBoardId = J.boards[0].id;
+  home.ensureHome(merged); // Startseiten-Kacheln absichern
   return merged;
 }
 
@@ -510,6 +513,7 @@ function currentQuestion() {
 }
 
 function applyAction(action) {
+  if (home.applyHomeAction(state, action)) return; // HOME_SET_TILE_IMAGE / HOME_SET_TILE
   const { type, payload } = action;
   switch (type) {
 
@@ -1118,7 +1122,7 @@ function applyAction(action) {
 let sseClients = [];
 // Fragen-Bilder (mediaData) werden NICHT mitgeschickt — das Overlay lädt sie einzeln über
 // /media/q/<id> (und der Browser cached sie). So bleibt jedes Live-Update klein.
-const slimReplacer = (key, value) => (key === 'mediaData' ? '' : key === 'seduction' ? publicSpy(value) : value);
+const slimReplacer = (key, value) => (key === 'mediaData' ? '' : key === 'seduction' ? publicSpy(value) : key === 'home' ? home.publicHome(value) : value);
 const slimJson = () => JSON.stringify({ ...state, serverNow: Date.now() }, slimReplacer); // serverNow: Uhr-Abgleich für den Timer
 
 function broadcastState() {
@@ -1142,7 +1146,7 @@ const MIME = {
 
 function serveStatic(req, res) {
   let filePath = req.url.split('?')[0];
-  if (filePath === '/') filePath = '/moderator.html';
+  if (filePath === '/') filePath = '/index.html'; // Startseite / Spielauswahl
   const fullPath = path.join(PUBLIC_DIR, filePath);
   if (!fullPath.startsWith(PUBLIC_DIR)) {
     res.writeHead(403);
@@ -1200,6 +1204,9 @@ const server = http.createServer(async (req, res) => {
     if (!isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'Nicht angemeldet' });
     return sendJson(res, 200, { ok: true, spy: sd(), players: state.players.map(p => ({ id: p.id, name: p.name, color: p.color, avatar: p.avatar })), updatedAt: state.meta.updatedAt });
   }
+
+  // Kachelbild der Startseite: /media/home/<quiz|beichten|spy>?v=<imageVer>
+  if (home.handleHomeMedia(req, res, state)) return;
 
   // Bild einer Frage (liegt als dataURL im State) als normale Bilddatei ausliefern
   const mediaMatch = pathname.match(/^\/media\/q\/([A-Za-z0-9-]+)$/);

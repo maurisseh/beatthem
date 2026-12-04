@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beat the M — Spielauswahl</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/home/home.css">
+</head>
+<body class="home-body">
+  <!-- Hintergrund: weiche Farbflecken, damit das Milchglas etwas zum Brechen hat -->
+  <div class="home-bg" aria-hidden="true">
+    <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+  </div>
+
+  <main class="home">
+    <header class="home-head">
+      <img id="homeLogo" class="home-logo hidden" alt="Beat the M">
+      <h1 id="homeTitle" class="home-title">BEAT THE M</h1>
+      <p class="home-sub">Welches Spiel läuft heute?</p>
+    </header>
+
+    <section id="tiles" class="tiles" aria-label="Spielauswahl"></section>
+
+    <footer class="home-foot">
+      <button id="editToggle" class="glass-btn" type="button">🖼 Bilder bearbeiten</button>
+      <a class="glass-btn" href="/overlay.html" target="_blank" rel="noopener">📺 Overlay öffnen</a>
+    </footer>
+  </main>
+
+  <!-- Login (nur nötig, um Bilder zu ändern) -->
+  <div id="loginDlg" class="dlg hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <form id="loginForm" class="dlg-card">
+      <h2 id="loginTitle">Anmelden</h2>
+      <p>Zum Ändern der Bilder brauchst du das Moderator-Passwort.</p>
+      <input id="loginPw" type="password" placeholder="Passwort" autocomplete="current-password" required>
+      <p id="loginErr" class="dlg-err hidden">Falsches Passwort.</p>
+      <div class="dlg-row">
+        <button type="button" class="glass-btn" data-close>Abbrechen</button>
+        <button type="submit" class="glass-btn primary">Anmelden</button>
+      </div>
+    </form>
+  </div>
+
+  <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden">
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="/home/home.js"></script>
+</body>
+</html>
