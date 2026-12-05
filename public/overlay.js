@@ -83,6 +83,7 @@ function setupStageScaling() {
 
 function renderOverlay(state) {
   lastState = state;
+  SoundPlayer.sync(state, true); // Sound-Frage im Stream abspielen/stoppen
   const jp = state.games.jeopardy;
   applyThemeColors(state.settings);
   applyGlowSettings(state.settings);
@@ -205,13 +206,15 @@ function renderQuestion(state) {
     ${jp.timer && jp.timer.visible ? `<div class="q-timer" id="q-timer">${formatTimer(timerSecondsLeft(jp.timer))}</div>` : ''}
     ${q.question ? `<div class="question-text">${escapeHtml(q.question)}</div>` : ''}
     ${q.mediaType === 'image' ? `<img class="question-img" src="${questionImageUrl(q)}" alt="">` : ''}
-    ${!q.question && q.mediaType !== 'image' ? '<div class="question-text">(Keine Frage hinterlegt)</div>' : ''}
+    ${q.mediaType === 'audio' ? soundVisualHtml(false) : ''}
+    ${!q.question && q.mediaType === 'none' ? '<div class="question-text">(Keine Frage hinterlegt)</div>' : ''}
     ${jp.showAnswer ? `<div class="answer-text">${escapeHtml(q.answer || '(Keine Antwort hinterlegt)')}</div>` : ''}
   `;
   questionLayer.appendChild(card);
   const qt = card.querySelector('.question-text');
-  if (qt) { const hasImg = !!card.querySelector('.question-img'); qt.style.maxHeight = hasImg ? '150px' : '300px'; fitText(qt, hasImg ? 44 : 60, 26); }
+  if (qt) { const hasImg = !!card.querySelector('.question-img, .q-sound'); qt.style.maxHeight = hasImg ? '150px' : '300px'; fitText(qt, hasImg ? 44 : 60, 26); }
   const tm = card.querySelector('#q-timer'); if (tm) paintTimer(tm, jp.timer);
+  SoundPlayer.paint();
 }
 
 // ---------------- Gewinner-Animation ----------------

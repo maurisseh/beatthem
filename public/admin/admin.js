@@ -16,6 +16,10 @@
       frame: 'mod', url: '/moderator.html?embed=show',
       hint: 'Gemeinsam für alle Spiele: Spieler, Logo, Farben, Hintergrund, Backup. Wird nur hier gepflegt.'
     },
+    spieler: {
+      panel: 'roster',
+      hint: 'Spieler-Datenbank: feste Profile, die du in jede Show holst. Punkte werden am Spielende automatisch gutgeschrieben. Öffentlich: <a href="/leaderboard.html" target="_blank" rel="noopener">Leaderboard ↗</a>'
+    },
     quiz: {
       frame: 'mod', url: '/moderator.html?embed=quiz',
       hint: 'Bretter, Kategorien und Fragen vorbereiten. Live-Steuerung in der Show: <a href="/moderator.html">Quiz-Moderator ↗</a>'
@@ -71,7 +75,7 @@
   function applySection() {
     if (!current) return;
     const t = TABS[current];
-    if (t.frame !== 'mod' || !ready.mod) return;
+    if (!t || t.frame !== 'mod' || !ready.mod) return;
     try {
       const w = frames.mod.contentWindow;
       if (typeof w.embedSection === 'function') w.embedSection(current);
@@ -91,6 +95,14 @@
     if (!loggedIn) return;
     $('#admEmpty').classList.add('hidden');
     const t = TABS[name];
+    const panel = $('#admRoster');
+    panel.classList.toggle('is-active', t.panel === 'roster');
+    if (t.panel) { // eigener Bereich statt iframe
+      Object.values(frames).forEach(x => x.classList.remove('is-active'));
+      if (window.JackpotRoster) window.JackpotRoster.open(panel);
+      return;
+    }
+    if (window.JackpotRoster) window.JackpotRoster.close();
     const f = frameFor(t.frame, t.url);
     Object.values(frames).forEach(x => x.classList.toggle('is-active', x === f));
     applySection();
@@ -118,7 +130,10 @@
     $('#loginDlg').classList.remove('hidden');
     setTimeout(() => $('#loginPw').focus(), 50);
   }
+  window.JackpotAdminAuthLost = () => { if (loggedIn) { resetFrames(); showLogin('Sitzung abgelaufen – bitte erneut anmelden.'); } };
   function resetFrames() {
+    if (window.JackpotRoster) window.JackpotRoster.close();
+    $('#admRoster').classList.remove('is-active');
     Object.keys(frames).forEach(k => { frames[k].remove(); delete frames[k]; delete ready[k]; });
     $('#admEmpty').classList.remove('hidden');
   }

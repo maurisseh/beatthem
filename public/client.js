@@ -129,3 +129,44 @@ function currentBoard(state) {
 function questionImageUrl(q) {
   return '/media/q/' + q.id + '?v=' + (q.mediaVer || 0);
 }
+
+// URL einer Sound-Frage (gleiche Route wie Bilder; Server liefert den richtigen Audio-Typ)
+function questionSoundUrl(q) { return questionImageUrl(q); }
+
+// Sound-Fragen im Overlay abspielen. Der Server setzt games.jeopardy.sound = { qId, ts, playing }.
+// Gespielt wird nur ein NEUER Start (ts ändert sich) – OBS-Neuladen spielt nichts doppelt ab
+// (Starts, die älter als 4 s sind, werden ignoriert). Stopp/Frage schließen hält den Ton sofort an.
+const SoundPlayer = (function () {
+  let audio = null, lastKey = null, curQ = null;
+  function stop() { if (audio) { try { audio.pause(); } catch (e) { /* egal */ } } audio = null; curQ = null; paint(); }
+  // Lautsprecher-Animation an den tatsächlich laufenden Ton koppeln
+  function paint() { const on = isPlaying(); document.querySelectorAll('.q-sound').forEach(el => el.classList.toggle('is-playing', on)); }
+  function findQ(state, qId) {
+    for (const b of state.games.jeopardy.boards) for (const c of b.categories) for (const q of c.questions) if (q.id === qId) return q;
+    return null;
+  }
+  function sync(state, enabled) {
+    const jp = state.games.jeopardy, s = jp.sound || {};
+    const key = s.qId + '|' + s.ts + '|' + s.playing;
+    const openId = jp.activeQuestion && jp.activeQuestion.qId;
+    if (!enabled || !s.playing || s.qId !== openId || state.activeGame !== 'jeopardy') { if (key !== lastKey || !s.playing || s.qId !== openId) stop(); lastKey = key; return; }
+    if (key === lastKey) return;
+    lastKey = key;
+    const now = state.serverNow || Date.now();
+    if (now - s.ts > 4000) return; // alter Start (z. B. nach Neuladen) → nicht nachspielen
+    const q = findQ(state, s.qId);
+    if (!q || q.mediaType !== 'audio') return;
+    stop();
+    audio = new Audio(questionSoundUrl(q));
+    curQ = q.id;
+    ['playing', 'pause', 'ended'].forEach(ev => audio.addEventListener(ev, paint));
+    audio.play().catch(() => { /* Browser blockiert Autoplay (OBS erlaubt es) */ });
+  }
+  function isPlaying() { return !!(audio && !audio.paused && !audio.ended); }
+  return { sync, stop, isPlaying, paint };
+})();
+
+// Animierter Lautsprecher für Sound-Fragen (Overlay + Moderator)
+function soundVisualHtml(playing) {
+  return `<div class="q-sound${playing ? ' is-playing' : ''}"><div class="q-sound-ico"><svg viewBox="0 0 48 48" width="64" height="64"><path d="M8 18h8l11-9v30l-11-9H8z" fill="currentColor"/><path d="M32 17a10 10 0 0 1 0 14M36 12a16 16 0 0 1 0 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></div><div class="q-sound-bars">${'<i></i>'.repeat(9)}</div></div>`;
+}

@@ -237,8 +237,9 @@ function renderBoardTab(state) {
     panel.innerHTML = `
       <div class="question-card">
         <div class="question-value">${escapeHtml(cat.name)} — ${q.value} Punkte</div>
-        <div class="question-text">${escapeHtml(q.question || (q.mediaType === 'image' ? '' : '(Keine Frage hinterlegt — im Tab "Fragen & Kategorien" ausfüllen)'))}</div>
+        <div class="question-text">${escapeHtml(q.question || (q.mediaType === 'image' || q.mediaType === 'audio' ? '' : '(Keine Frage hinterlegt — im Tab "Fragen & Kategorien" ausfüllen)'))}</div>
         ${q.mediaType === 'image' ? `<img class="mod-q-img" src="${questionImageUrl(q)}" alt="">` : ''}
+        ${q.mediaType === 'audio' ? soundControlsHtml(jp, q) : ''}
         ${jp.showAnswer ? `<div class="answer-text">${escapeHtml(q.answer || '(Keine Antwort hinterlegt)')}</div>` : ''}
       </div>
       <div class="controls-row">
@@ -394,7 +395,7 @@ function renderSetupTab(state) {
     const values = e.target.value.split(/[,;\s]+/).map(Number).filter(n => Number.isFinite(n) && n >= 0);
     if (!values.length || values.length > 8) { alert('Bitte 1 bis 8 Punktwerte angeben, z. B. 100, 200, 300, 400, 500'); renderSetupTab(lastState); return; }
     if (values.length < board.values.length) {
-      const lost = board.categories.some(c => c.questions.slice(values.length).some(q => q.question || q.answer || q.mediaType === 'image'));
+      const lost = board.categories.some(c => c.questions.slice(values.length).some(q => q.question || q.answer || (q.mediaType || 'none') !== 'none'));
       if (lost && !confirm('Es gibt dann weniger Zeilen — befüllte Fragen in den letzten Zeilen gehen verloren. Fortfahren?')) { renderSetupTab(lastState); return; }
     }
     sendAction('SET_BOARD_VALUES', { boardId: board.id, values });
@@ -424,7 +425,7 @@ function renderSetupTab(state) {
   document.getElementById('cat-plus').onclick = () => sendAction('ADD_CATEGORY', { boardId: board.id });
   document.getElementById('cat-minus').onclick = () => {
     const last = board.categories[board.categories.length - 1];
-    const hasContent = last.questions.some(q => q.question || q.answer || q.mediaType === 'image');
+    const hasContent = last.questions.some(q => q.question || q.answer || (q.mediaType || 'none') !== 'none');
     if (hasContent && !confirm(`Kategorie „${last.name}“ enthält Fragen. Wirklich entfernen?`)) return;
     sendAction('REMOVE_CATEGORY', { boardId: board.id, catId: last.id });
   };
@@ -458,6 +459,17 @@ function renderSetupTab(state) {
     stackInput.onchange = () => fillCategoryWithImages(board, ci, [...stackInput.files]).finally(() => { stackInput.value = ''; });
     stackLabel.appendChild(stackInput);
     head.appendChild(stackLabel);
+    // Sound-Stapel: mehrere Sounds wählen -> jede Datei wird eine Frage (z. B. reine Sound-Kategorie)
+    const sStackLabel = document.createElement('label');
+    sStackLabel.className = 'btn-secondary avatar-btn';
+    sStackLabel.title = 'Mehrere Sounds wählen: jeder Sound wird eine Frage (Antwort = Dateiname)';
+    sStackLabel.style.cssText = 'padding:4px 10px;font-size:12px;white-space:nowrap;';
+    sStackLabel.textContent = '🔊 Sound-Stapel';
+    const sStackInput = document.createElement('input');
+    sStackInput.type = 'file'; sStackInput.multiple = true; sStackInput.accept = 'audio/*,.mp3,.m4a,.wav,.ogg,.aac'; sStackInput.className = 'hidden';
+    sStackInput.onchange = () => fillCategoryWithSounds(board, ci, [...sStackInput.files]).finally(() => { sStackInput.value = ''; });
+    sStackLabel.appendChild(sStackInput);
+    head.appendChild(sStackLabel);
     card.appendChild(head);
 
     cat.questions.forEach(q => {
@@ -482,9 +494,27 @@ function renderSetupTab(state) {
       aInput.onchange = () => sendAction('EDIT_QUESTION', { boardId: board.id, catId: cat.id, qId: q.id, answer: aInput.value });
       qWrap.appendChild(aInput);
 
-      // Bild zur Frage
+      // Bild ODER Sound zur Frage
       const media = document.createElement('div');
       media.className = 'q-media';
+      if (q.mediaType === 'audio') {
+        const play = document.createElement('button');
+        play.className = 'btn-icon';
+        play.style.cssText = 'width:30px;height:30px;font-size:13px;';
+        play.title = 'Vorhören (nur hier, nicht im Stream)';
+        play.textContent = '▶';
+        play.onclick = () => previewSound(q, play);
+        const nm = document.createElement('span');
+        nm.className = 'mname';
+        nm.textContent = '🔊 ' + (q.mediaName || 'Sound');
+        const rm = document.createElement('button');
+        rm.className = 'btn-icon';
+        rm.style.cssText = 'width:24px;height:24px;font-size:12px;';
+        rm.title = 'Sound entfernen';
+        rm.textContent = '✕';
+        rm.onclick = () => sendAction('EDIT_QUESTION_MEDIA', { boardId: board.id, catId: cat.id, qId: q.id, mediaType: 'none', mediaData: '' });
+        media.append(play, nm, rm);
+      }
       if (q.mediaType === 'image') {
         const im = document.createElement('img');
         im.src = questionImageUrl(q);
@@ -516,7 +546,26 @@ function renderSetupTab(state) {
         upInput.value = '';
       };
       upLabel.appendChild(upInput);
-      media.appendChild(upLabel);
+      if (q.mediaType !== 'audio') media.appendChild(upLabel);
+      // Sound hochladen (ersetzt ein Bild – eine Frage hat entweder Bild oder Sound)
+      const sndLabel = document.createElement('label');
+      sndLabel.className = 'btn-secondary avatar-btn';
+      sndLabel.style.cssText = 'padding:3px 9px;font-size:12px;';
+      sndLabel.textContent = q.mediaType === 'audio' ? '🔊 ändern' : '🔊 Sound';
+      sndLabel.title = 'Kurze Audiodatei (mp3, m4a, wav, ogg), ideal 5–10 Sekunden';
+      const sndInput = document.createElement('input');
+      sndInput.type = 'file'; sndInput.accept = 'audio/*,.mp3,.m4a,.wav,.ogg,.aac'; sndInput.className = 'hidden';
+      sndInput.onchange = async () => {
+        const f = sndInput.files[0];
+        sndInput.value = '';
+        if (!f) return;
+        try {
+          const snd = await readQuestionSound(f);
+          if (snd) sendAction('EDIT_QUESTION_MEDIA', { boardId: board.id, catId: cat.id, qId: q.id, mediaType: 'audio', mediaData: snd.dataUrl, mediaName: snd.name });
+        } catch (e) { alert('Sound konnte nicht gelesen werden: ' + (e && e.message ? e.message : f.name)); }
+      };
+      sndLabel.appendChild(sndInput);
+      if (q.mediaType !== 'image') media.appendChild(sndLabel);
       qWrap.appendChild(media);
 
       card.appendChild(qWrap);
@@ -604,6 +653,97 @@ async function fillCategoryWithImages(board, catIndex, files) {
   }
 }
 
+// ---------------- Sounds für Fragen ----------------
+
+const SOUND_MAX_BYTES = 2 * 1024 * 1024; // 2 MB – reicht für 10–20 s mp3; wav bitte vorher kürzen/umwandeln
+function isSoundFile(file) { return /^audio\//i.test(file.type) || /\.(mp3|m4a|aac|wav|ogg|oga|opus|webm)$/i.test(file.name); }
+
+// Länge einer Audiodatei in Sekunden (0, wenn der Browser sie nicht lesen kann)
+function soundDuration(dataUrl) {
+  return new Promise((resolve) => {
+    const a = new Audio();
+    const done = (v) => { a.src = ''; resolve(v); };
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => done(isFinite(a.duration) ? a.duration : 0);
+    a.onerror = () => done(-1);
+    setTimeout(() => done(0), 4000);
+    a.src = dataUrl;
+  });
+}
+
+// Liest eine kurze Audiodatei ein (wird NICHT umgewandelt). Gibt null zurück, wenn abgebrochen.
+async function readQuestionSound(file) {
+  if (!isSoundFile(file)) throw new Error('keine Audiodatei');
+  if (file.size > SOUND_MAX_BYTES) throw new Error(`zu groß (${(file.size / 1048576).toFixed(1)} MB, max. 2 MB) – bitte kürzen oder als mp3 speichern`);
+  let dataUrl = await fileToDataUrl(file);
+  if (!/^data:audio\//i.test(dataUrl)) { // manche Systeme liefern keinen Typ -> aus der Endung ergänzen
+    const ext = (file.name.split('.').pop() || 'mp3').toLowerCase();
+    const mime = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm' }[ext] || 'audio/mpeg';
+    dataUrl = 'data:' + mime + ';base64,' + dataUrl.split(',')[1];
+  }
+  const sec = await soundDuration(dataUrl);
+  if (sec < 0) throw new Error('Format wird vom Browser nicht unterstützt (am besten mp3)');
+  if (sec > 20 && !confirm(`„${file.name}“ ist ${Math.round(sec)} Sekunden lang. Trotzdem verwenden? (Empfohlen: 5–10 s)`)) return null;
+  return { name: file.name, dataUrl };
+}
+
+// Sound-Stapel: jeder Sound -> eine Frage der Kategorie (Antwort = Dateiname)
+async function fillCategoryWithSounds(board, catIndex, files) {
+  files = files.filter(isSoundFile);
+  if (!files.length) { alert('Keine Audiodateien gewählt (mp3, m4a, wav, ogg).'); return; }
+  const cat = board.categories[catIndex];
+  const rows = cat.questions.length;
+  const existing = (cat.questions.find(q => q.question) || {}).question;
+  const text = prompt(`Fragetext für alle ${Math.min(files.length, rows)} Sounds der Kategorie „${cat.name}“\n(Die Antwort wird aus dem Dateinamen gebildet, z. B. mario_coin.mp3 → „Mario Coin“):`, existing || 'Was hörst du?');
+  if (text === null) return;
+  document.body.style.cursor = 'progress';
+  try {
+    const sorted = naturalSort(files).slice(0, rows);
+    const questions = [], skipped = [];
+    for (let i = 0; i < sorted.length; i++) {
+      try {
+        const snd = await readQuestionSound(sorted[i]);
+        if (!snd) { skipped.push(sorted[i].name); continue; }
+        questions.push({ k: catIndex + 1, f: i + 1, question: text, answer: prettyName(sorted[i].name), media: { name: snd.name, dataUrl: snd.dataUrl } });
+      } catch (e) { skipped.push(sorted[i].name + ' (' + e.message + ')'); }
+    }
+    if (questions.length) await sendAction('IMPORT_BOARD', { boardId: board.id, replace: false, questions });
+    const notes = [];
+    if (skipped.length) notes.push('Nicht übernommen:\n• ' + skipped.join('\n• '));
+    if (files.length > rows) notes.push(`Die Kategorie hat nur ${rows} Fragen — ${files.length - rows} Sound(s) wurden nicht verwendet.`);
+    if (notes.length) alert(notes.join('\n\n'));
+  } finally {
+    document.body.style.cursor = '';
+  }
+}
+
+// Vorhören im Moderator-Browser (geht NICHT in den Stream)
+let previewAudio = null;
+function previewSound(q, btn) {
+  if (previewAudio) { previewAudio.pause(); const was = previewAudio._q === q.id; previewAudio = null; document.querySelectorAll('.preview-on').forEach(b => { b.classList.remove('preview-on'); b.textContent = b.dataset.label || '▶'; }); if (was) return; }
+  previewAudio = new Audio(questionSoundUrl(q));
+  previewAudio._q = q.id;
+  if (btn) { btn.dataset.label = btn.textContent; btn.textContent = '⏹'; btn.classList.add('preview-on'); }
+  const reset = () => { if (btn) { btn.textContent = btn.dataset.label || '▶'; btn.classList.remove('preview-on'); } if (previewAudio && previewAudio._q === q.id) previewAudio = null; };
+  previewAudio.onended = reset;
+  previewAudio.play().catch(reset);
+}
+
+// Live-Steuerung einer Sound-Frage (Tab „Spielbrett“)
+function soundControlsHtml(jp, q) {
+  const s = jp.sound || {};
+  const live = s.playing && s.qId === q.id;
+  return `<div class="sound-ctrl">
+    ${soundVisualHtml(live)}
+    <div class="sound-btns">
+      <button class="btn-primary" onclick="sendAction('SOUND_PLAY',{qId:'${q.id}'})">${live ? '↻ Nochmal abspielen' : '▶ Im Stream abspielen'}</button>
+      <button class="btn-secondary" onclick="sendAction('SOUND_STOP')" ${live ? '' : 'disabled'}>⏹ Stopp</button>
+      <button class="btn-secondary" onclick="previewSound({id:'${q.id}',mediaVer:${Number(q.mediaVer) || 0}}, this)" title="Nur in diesem Browser hören, nicht im Stream">🎧 Vorhören</button>
+    </div>
+    <div class="hint" style="margin:0">${escapeHtml(q.mediaName || 'Sound')} · Ton läuft über die OBS-Browserquelle (Overlay).</div>
+  </div>`;
+}
+
 // ---------------- Text-Import ----------------
 
 const importPool = new Map(); // normalisierter Name -> { name, dataUrl }
@@ -614,22 +754,22 @@ function normName(s) {
 
 function updatePoolInfo() {
   const el = document.getElementById('import-pool-info');
-  if (!importPool.size) { el.textContent = 'Bilder-Pool: leer'; return; }
+  if (!importPool.size) { el.textContent = 'Pool: leer'; return; }
   const names = [...importPool.values()].map(v => v.name);
-  el.textContent = `Bilder-Pool: ${names.length} Bild(er) — ${names.slice(0, 8).join(', ')}${names.length > 8 ? ' …' : ''}`;
+  el.textContent = `Pool: ${names.length} Datei(en) — ${names.slice(0, 8).join(', ')}${names.length > 8 ? ' …' : ''}`;
 }
 
 async function onImportImages(event) {
   const files = [...event.target.files];
   if (!files.length) return;
   document.body.style.cursor = 'progress';
-  try {
-    for (const f of files) {
-      const img = await readQuestionImage(f);
-      importPool.set(normName(f.name), { name: f.name, dataUrl: img.dataUrl });
+  for (const f of files) {
+    try {
+      const m = isSoundFile(f) ? await readQuestionSound(f) : await readQuestionImage(f);
+      if (m) importPool.set(normName(f.name), { name: f.name, dataUrl: m.dataUrl });
+    } catch (e) {
+      alert('„' + f.name + '“ konnte nicht gelesen werden' + (e && e.message ? ': ' + e.message : '.'));
     }
-  } catch (e) {
-    alert('Mindestens ein Bild konnte nicht gelesen werden.');
   }
   document.body.style.cursor = '';
   event.target.value = '';
@@ -716,11 +856,11 @@ function parseImportText(text, board) {
           item.media = { name: hit.name, dataUrl: hit.dataUrl };
           out.usedPool.add(normName(ref));
           out.images++;
-        } else if (existing && existing.mediaType === 'image' &&
-                   (normName(existing.mediaName || '') === normName(ref) || /^bild-?k\d+f\d+$/i.test(ref.replace(/\.[^.]+$/, '')))) {
-          // Bild ist schon am Brett (z. B. nach „Als Text laden“) -> behalten
+        } else if (existing && (existing.mediaType === 'image' || existing.mediaType === 'audio') &&
+                   (normName(existing.mediaName || '') === normName(ref) || /^(bild|sound)-?k\d+f\d+$/i.test(ref.replace(/\.[^.]+$/, '')))) {
+          // Bild/Sound ist schon am Brett (z. B. nach „Als Text laden“) -> behalten
         } else {
-          out.warnings.push(`Zeile ${no}: Bild „${ref}“ ist nicht im Bilder-Pool (oben „Bilder hinzufügen“).`);
+          out.warnings.push(`Zeile ${no}: Datei „${ref}“ ist nicht im Pool (oben „Bilder/Sounds hinzufügen“).`);
         }
       }
       out.questions.push(item);
@@ -765,8 +905,8 @@ async function runImport() {
   resultEl.innerHTML =
     `<span class="ok">✓ ${parsed.questions.length} Frage(n) übernommen</span>` +
     ` · ${Object.keys(parsed.categories).length} Kategorienname(n)` +
-    (parsed.images ? ` · ${parsed.images} Bild(er)` : '') +
-    (unused ? ` · <span class="warn">${unused} Bild(er) im Pool nicht verwendet</span>` : '') +
+    (parsed.images ? ` · ${parsed.images} Bild(er)/Sound(s)` : '') +
+    (unused ? ` · <span class="warn">${unused} Datei(en) im Pool nicht verwendet</span>` : '') +
     renderWarnings(parsed.warnings);
 }
 
@@ -782,9 +922,10 @@ function boardToText(board) {
   board.categories.forEach((cat, ci) => {
     lines.push(`K${ci + 1}: ${cat.name}`);
     cat.questions.forEach((q, qi) => {
-      if (!q.question && !q.answer && q.mediaType !== 'image') return;
+      if (!q.question && !q.answer && (q.mediaType || 'none') === 'none') return;
       const fields = [q.question, q.answer];
       if (q.mediaType === 'image') fields.push(q.mediaName || `bild-K${ci + 1}F${qi + 1}`);
+      if (q.mediaType === 'audio') fields.push(q.mediaName || `sound-K${ci + 1}F${qi + 1}`);
       lines.push(`K${ci + 1}:F${qi + 1}: ` + fields.map(quoteField).join(' , '));
     });
     lines.push('');
@@ -795,7 +936,7 @@ function boardToText(board) {
 function loadBoardAsText() {
   const board = editedBoard(lastState);
   document.getElementById('import-text').value = boardToText(board);
-  document.getElementById('import-result').innerHTML = '<span class="ok">Aktuelles Brett als Text geladen</span> — Bilder bleiben beim erneuten Import erhalten.';
+  document.getElementById('import-result').innerHTML = '<span class="ok">Aktuelles Brett als Text geladen</span> — Bilder und Sounds bleiben beim erneuten Import erhalten.';
 }
 
 function insertImportExample() {
@@ -821,7 +962,7 @@ function renderPlayersTab(state) {
   list.innerHTML = '';
   state.players.forEach(p => {
     const card = document.createElement('div');
-    card.className = 'player-card';
+    card.className = 'player-card' + (p.rosterId ? ' is-linked' : '');
     const thumb = p.avatar
       ? `<img src="${escapeAttr(p.avatar)}" alt="">`
       : '<span>?</span>';
@@ -829,6 +970,9 @@ function renderPlayersTab(state) {
       <div class="avatar-thumb" style="--pc:${p.color}">${thumb}</div>
       <input type="color" value="${p.color}" onchange="sendAction('UPDATE_PLAYER',{id:'${p.id}',color:this.value})">
       <input type="text" value="${escapeAttr(p.name)}" onchange="sendAction('UPDATE_PLAYER',{id:'${p.id}',name:this.value})">
+      ${p.rosterId
+        ? `<a class="roster-badge" href="/admin.html#spieler" target="_top" title="Profil aus der Spieler-Datenbank – zählt fürs Leaderboard. Name/Avatar dauerhaft im Admin ändern.">✓ Profil</a>`
+        : `<span class="roster-badge guest" title="Gast: zählt nicht fürs Leaderboard. Im Admin → Spieler &amp; Seasons verknüpfen.">Gast</span>`}
       <label class="btn-secondary avatar-btn" title="Avatar hochladen">🖼 Avatar
         <input type="file" accept="image/*" class="hidden" onchange="onAvatarFile(event,'${p.id}')">
       </label>
@@ -844,6 +988,34 @@ function renderPlayersTab(state) {
     `;
     list.appendChild(card);
   });
+}
+
+// ---- Spieler-Datenbank: Profil in die Show holen ----
+let rosterPickLoaded = 0;
+async function loadRosterPick(force) {
+  if (!force && Date.now() - rosterPickLoaded < 5000) return;
+  rosterPickLoaded = Date.now();
+  const sel = document.getElementById('rosterPick');
+  try {
+    const r = await fetch('/api/roster', { headers: { 'x-auth-token': localStorage.getItem('modToken') || '' }, cache: 'no-store' });
+    if (!r.ok) return;
+    const d = await r.json();
+    const free = d.players.filter(p => !p.archived && !p.inShow).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    sel.innerHTML = `<option value="">🏆 Aus Spieler-Datenbank holen … (${free.length})</option>` +
+      free.map(p => `<option value="${escapeAttr(p.id)}">${escapeHtml(p.name)}</option>`).join('') +
+      (free.length ? '' : '<option value="" disabled>– alle schon in der Show / noch keine Profile –</option>');
+  } catch (e) { /* offline */ }
+}
+async function pickRosterPlayer(sel) {
+  const id = sel.value;
+  sel.value = '';
+  if (!id) return;
+  await fetch('/api/roster', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-auth-token': localStorage.getItem('modToken') || '' },
+    body: JSON.stringify({ type: 'ADD_TO_SHOW', payload: { id } })
+  });
+  loadRosterPick(true);
 }
 
 function addPlayer() {

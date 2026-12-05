@@ -130,6 +130,11 @@
     margin-bottom: 10px;
   }
   .player-card input[type=text] { flex: 1; }
+  .player-card.is-linked { border-color: rgba(var(--secondary-rgb, 255,77,141), .55); }
+  .roster-badge { flex: none; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(52,199,89,.2); color: #7ff0a0; text-decoration: none; white-space: nowrap; }
+  .roster-badge.guest { background: rgba(255,170,40,.18); color: #ffc874; }
+  .roster-pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .roster-pick select { min-width: 260px; }
   .player-card select { flex: 0 0 auto; }
   .player-score-controls { display: flex; align-items: center; gap: 6px; }
   .player-score-controls span { min-width: 60px; text-align: center; font-family: var(--font-display); font-size: 20px; color: var(--color-secondary); }
@@ -297,6 +302,11 @@
   .q-media { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 12px; color: #a9adcf; }
   .q-media img { height: 38px; max-width: 70px; object-fit: contain; border-radius: 6px; border: 1px solid #3b3f66; background: #0b0d22; }
   .q-media .mname { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sound-ctrl { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 6px; }
+  .sound-ctrl .q-sound { transform: scale(.8); }
+  .sound-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .sound-btns button:disabled { opacity: .4; }
+  .q-media .mname { max-width: 150px; }
   .mod-q-img { max-height: 160px; max-width: 100%; border-radius: 10px; margin-top: 10px; }
 </style>
 </head>
@@ -362,18 +372,18 @@
       <p class="hint">
         Pro Zeile eine Frage im Format <code>K&lt;Kategorie&gt;:F&lt;Frage&gt;: "Frage" , "Antwort"</code>.
         Kategorienamen mit <code>K1: Name</code>, Brettname mit <code>BRETT: Name</code>.
-        Für ein <b>Bild</b> als dritten Wert den Dateinamen angeben:
+        Für ein <b>Bild</b> oder einen <b>Sound</b> als dritten Wert den Dateinamen angeben:
         <code>K2:F1: "Welches Land?" , "Deutschland" , "deutschland.png"</code> —
-        die Bilder dazu oben bei „Bilder hinzufügen“ auswählen (mehrere auf einmal möglich).
+        die Dateien dazu unten bei „Bilder/Sounds hinzufügen“ auswählen (mehrere auf einmal möglich, z. B. <code>K3:F1: "Was hörst du?" , "Mario" , "mario.mp3"</code>).
         Fehlende Kategorien werden automatisch angelegt (bis 8). Zeilen mit <code>#</code> sind Kommentare.
       </p>
       <textarea id="import-text" rows="12" spellcheck="false"
         placeholder='BRETT: Mein Brett&#10;K1: Geografie&#10;K1:F1: "Hauptstadt von Frankreich?" , "Paris"&#10;K1:F2: "Längster Fluss der Erde?" , "Nil"'></textarea>
       <div class="import-row">
-        <label class="btn-secondary avatar-btn">🖼 Bilder hinzufügen
-          <input type="file" multiple accept="image/*" class="hidden" onchange="onImportImages(event)">
+        <label class="btn-secondary avatar-btn">🖼🔊 Bilder/Sounds hinzufügen
+          <input type="file" multiple accept="image/*,audio/*,.mp3,.m4a,.wav,.ogg,.aac" class="hidden" onchange="onImportImages(event)">
         </label>
-        <span class="hint" id="import-pool-info" style="margin:0;">Bilder-Pool: leer</span>
+        <span class="hint" id="import-pool-info" style="margin:0;">Pool: leer</span>
         <button class="btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="clearImportPool()">Pool leeren</button>
       </div>
       <div class="import-row">
@@ -399,7 +409,14 @@
         Im Overlay werden die ersten <b>4 Spieler</b> angezeigt.
       </p>
       <div id="players-list"></div>
-      <button class="btn-primary" onclick="addPlayer()" style="margin-top:10px;">+ Spieler hinzufügen</button>
+      <div class="roster-pick">
+        <select id="rosterPick" onfocus="loadRosterPick()" onmousedown="loadRosterPick()" onchange="pickRosterPlayer(this)">
+          <option value="">🏆 Aus Spieler-Datenbank holen …</option>
+        </select>
+        <button class="btn-secondary" onclick="addPlayer()">+ Gast (ohne Profil)</button>
+        <a class="hint" href="/admin.html#spieler" target="_top">Datenbank verwalten ↗</a>
+      </div>
+      <p class="hint" style="margin:8px 0 0;">Nur Spieler aus der Datenbank (✓ Profil) bekommen am Spielende automatisch Punkte ins Season-Leaderboard.</p>
       <div class="toolbar-danger">
         <button class="btn-danger" onclick="if(confirm('Alle Punktestände auf 0 zurücksetzen?')) sendAction('RESET_SCORES')">Alle Punkte zurücksetzen</button>
       </div>
@@ -511,11 +528,12 @@
         <h3>Links für OBS</h3>
         <p style="font-size:13px; color:#a9adcf; margin-bottom:8px;">Diese Adresse als "Browser-Quelle" in OBS einfügen:</p>
         <div class="link-box" id="overlay-link"></div>
-        <p style="font-size:13px; color:#a9adcf; margin:12px 0 8px;">Empfohlene Größe: 1920×1080, Hintergrund transparent (kein Häkchen bei "Hintergrundbild" nötig).</p>
+        <p style="font-size:13px; color:#a9adcf; margin:12px 0 8px;">Empfohlene Größe: 1920×1080, Hintergrund transparent (kein Häkchen bei "Hintergrundbild" nötig).
+          <b>Für Sound-Fragen:</b> in der OBS-Browserquelle „Audio über OBS steuern“ anhaken – dann erscheint der Ton im OBS-Mixer und im Stream.</p>
         <p style="font-size:13px; color:#a9adcf; margin:16px 0 8px;"><b>9:16-Handyformat (TikTok/Reels)</b> — eigene Browser-Quelle, Größe <b>1080×1920</b>:</p>
         <div class="link-box" id="overlay-mobile-link"></div>
         <p class="hint">Oben deine Facecam (in OBS auf x 40, y 76, 1000×620 legen), in der Mitte die Frage, unten nur die Spieler-Icons.
-          Mit <code>?scores=1</code> am Ende der Adresse stehen unter den Icons zusätzlich Name und Punkte. Das Hintergrundbild wird hier nicht verwendet (transparent).</p>
+          Mit <code>?scores=1</code> am Ende der Adresse stehen unter den Icons zusätzlich Name und Punkte. Sound-Fragen sind im 9:16-Overlay standardmäßig stumm (sonst doppelter Ton) – mit <code>?sound=1</code> einschalten. Das Hintergrundbild wird hier nicht verwendet (transparent).</p>
       </div>
 
       <div class="settings-card">

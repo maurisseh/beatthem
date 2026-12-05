@@ -11,9 +11,46 @@ Dieser Block wird am Ende jeder Arbeits-Session aktualisiert. Er ist dafür da,
 dass ein neuer Claude-Chat (oder du selbst) in 10 Sekunden weiß, woran gerade
 gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 
-**Zuletzt aktualisiert:** nach der **Admin-Seite, Teil 1** (`/admin.html` mit Tabs Show/Quiz/Beichten/Spy Master); davor: Show-Regie (Intro + Spielauswahl), Quizbrett-Redesign „Jackpot“
+**Zuletzt aktualisiert:** nach **Spieler-Datenbank + Season-Leaderboard** (Quiz-Arena-Teil „Spieler/Leaderboard“ in Beat the M); davor: Sound-Fragen im Quiz, Admin-Seite Teil 1
 
 **Funktioniert gerade:**
+- ✅ **SPIELER-DATENBANK + SEASON-LEADERBOARD (neu):** feste Spielerprofile, die in jede Show geholt werden; Punkte gehen am Spielende
+  **automatisch** ins Profil und ins Leaderboard der laufenden Season (Start: „Season 0“). Server-Modul **`server-roster.js`** (server.js braucht nur
+  ein paar Zeilen: `require`, `roster.init(DATA_DIR)`, `roster.handleRequest(...)` vor den Medien-Routen, `snapshot`/`afterAction` im `/api/action`-Handler,
+  `clearActive()` bei Show laden/neu). **Eigene Datei, nicht im Show-State:** `<DATA_DIR>/roster/roster.json` + Avatare als Dateien in
+  `<DATA_DIR>/roster/avatars/<id>.png` → wird nie von „Neue Show“, Show laden oder Backup-Import überschrieben. **Braucht auf Render eine Disk**
+  (Starter-Instanz + Disk unter `/var/data`, `DATA_DIR=/var/data`); ohne `DATA_DIR` zeigt der Admin eine Warnung, Export/Import als Sicherung.
+  Datenmodell: `seasons[{id:'s0',name,startedAt,endedAt}]`, `currentSeasonId`, `players[{id,name,color,avatarExt,avatarVer,createdAt,archived}]`,
+  `results[{id,ts,seasonId,game:'quiz'|'spy'|'manual',label,note?,showName,entries[{rosterId|null,name,points,place}],void}]`, `active{game→resultId}`.
+  Show-Spieler bekommen `players[].rosterId`; ihr `avatar` ist dann die URL `/media/roster/<id>?v=<avatarVer>` (Profiländerungen werden in die Show
+  übernommen, nicht umgekehrt). **Wertung:** `GAMES` in server-roster.js – je Spiel `ended(state)`, `fresh(state)`, `newGame(action)`, `scores(state)`.
+  Quiz = `winnerShown` (Gewinner-Animation, auto oder Knopf), Spy = `phase === 'final'`. Neues Ergebnis nur beim Übergang „läuft → beendet“ und nur,
+  wenn mind. ein Profil-Spieler dabei ist; solange das Spiel beendet bleibt, werden Punktkorrekturen ins selbe Ergebnis übernommen („läuft mit“);
+  neues Spiel = alle Punkte 0 / „Alle Bretter zurücksetzen“ / `SPY_RESET`. Gäste (ohne Profil) stehen im Ergebnis, zählen aber nicht.
+  Gezählt werden die **Rohpunkte** des Spiels (Quiz ~100–1000er, Spy ~1–10er) + Siege (Platz 1, Gleichstand = alle Ersten).
+  **Admin → Tab „🏆 Spieler & Seasons“** (`#spieler`, eigener Bereich ohne iframe: `public/admin/roster.js/.css`): Season umbenennen / „Neue Season
+  starten“ (alte bleibt abrufbar), Show-Spieler mit Profil verknüpfen oder als Profil anlegen, Profile (Name, Farbe, Avatar-Upload 512 px, Pixel-Art scharf,
+  In Show holen/entfernen, Archivieren, Löschen), gewertete Spiele (Nicht werten / Löschen), Bonus/Korrektur-Punkte, Export/Import der Datenbank (JSON mit Avataren).
+  **Moderator → Tab „Spieler“:** Auswahl „🏆 Aus Spieler-Datenbank holen …“, Badge „✓ Profil“ / „Gast“, „+ Gast (ohne Profil)“.
+  **Öffentliche Seite `/leaderboard.html`** (ohne Login, `public/leaderboard/`): Season-Umschalter, Podest Top 3, Rangliste, letzte Spiele, Klick = Profil
+  (Gesamt, je Season Platz/Punkte, Verlauf); Adresse `#s0` / `#s0/p/<id>`; aktualisiert sich live. Link auf der Startseite.
+  **API:** öffentlich `GET /api/leaderboard?season=<id>`, `GET /api/leaderboard/player/<id>`, `GET /media/roster/<id>`; mit Login `GET /api/roster`,
+  `GET /api/roster/export`, `POST /api/roster {type,payload}` mit `PLAYER_ADD|PLAYER_UPDATE|PLAYER_ARCHIVE|PLAYER_DELETE|ADD_TO_SHOW|REMOVE_FROM_SHOW|
+  LINK_SHOW_PLAYER|CREATE_FROM_SHOW|RESULT_VOID|RESULT_DELETE|MANUAL_POINTS|SEASON_NEW|SEASON_RENAME|IMPORT`.
+  **Noch nicht:** Avatar-Baukasten der Quiz Arena (Avatare kommen weiter als PNG-Upload), Leaderboard-Einblendung im Overlay, Gewichtung Quiz vs. Spy.
+- ✅ **SOUND-FRAGEN IM QUIZ (neu):** Eine Frage hat jetzt **entweder Bild oder Sound** (`mediaType: 'none'|'image'|'audio'`, Datei als dataURL
+  in `mediaData`, wird wie Bilder über `GET /media/q/<id>?v=<mediaVer>` mit echtem Audio-Typ ausgeliefert, nie per SSE, aber im Backup).
+  **Moderator, Tab „Fragen & Kategorien“:** pro Frage „🔊 Sound“ (mp3/m4a/wav/ogg/aac, max. 2 MB, ab 20 s Rückfrage; wird nicht umgewandelt),
+  ▶ Vorhören (nur lokal), ✕ entfernen; je Kategorie **„🔊 Sound-Stapel“** (mehrere Dateien → je eine Frage, Antwort = Dateiname, Fragetext per Abfrage,
+  Standard „Was hörst du?“). **Text-Import:** Pool heißt „Bilder/Sounds hinzufügen“, 3. Wert darf ein Sound-Dateiname sein; „Als Text laden“ schreibt
+  Sound-Namen mit (`sound-K1F1` als Platzhalter). **Live (Tab „Spielbrett“, offene Frage):** „▶ Im Stream abspielen“ / „↻ Nochmal“ (`SOUND_PLAY {qId}`,
+  spielt immer von vorn), „⏹ Stopp“ (`SOUND_STOP`), „🎧 Vorhören“. State `games.jeopardy.sound = { qId, ts, playing }`; Frage öffnen/schließen/werten
+  stoppt den Ton (`clearQuestionRound`). **Abspielen nur im Overlay** (`SoundPlayer` in `client.js`): spielt nur neue Starts (`ts`), Starts älter als 4 s
+  werden beim Neuladen nicht nachgespielt; Lautsprecher + Equalizer (`soundVisualHtml()`, CSS-Block „SOUND-FRAGEN“ am Ende von `style.css`) animiert nur,
+  solange der Ton wirklich läuft. 16:9-Overlay spielt immer, **9:16-Overlay nur mit `?sound=1`** (sonst doppelter Ton). **OBS:** in der Browserquelle
+  „Audio über OBS steuern“ anhaken (Hinweis steht in Einstellungen → Links für OBS). Normale Browser blockieren Autoplay – zum Testen OBS nehmen.
+  Server: `mediaTypeOf()`/`mediaAllowed()` (max. ~3 MB dataURL), `EDIT_QUESTION_MEDIA` + `IMPORT_BOARD` erkennen Audio an `data:audio/…`,
+  Spielende-Prüfung zählt Sound-Fragen mit.
 - ✅ **ADMIN-SEITE, TEIL 1 (neu):** `/admin.html` = zentrale Seite, um die Show **vor** dem Stream vorzubereiten
   (Dateien `public/admin.html`, `public/admin/admin.js`, `public/admin/admin.css`; baut auf `home/home.css` auf → gleicher Liquid-Glass-Look,
   Inter Display, Violett/Pink, Farben + Logo kommen aus `settings`). Erreichbar über Startseite (Knopf „⚙ Admin · Show vorbereiten“ unten),
@@ -73,7 +110,7 @@ gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
   (`paintTimer()`, CSS-Var `--p`). Spy Master: neues Agenten-Glas-Layout, Karten 230×372, große Schrift mit `fitText` (20–48 px), Neon Orange vs. Türkis
   (`spy-overlay.css`, RGB-Variablen `--c1-rgb/--c2-rgb/--pc-rgb`). Moderator/Admin-Seiten erben das neue Stylesheet.
   **Nächste Roadmap-Punkte (je ein eigener Chat):** ~~allgemeine Admin-Seite mit Tabs je Spiel~~ (Teil 1 erledigt)
-  + Tab „Spiele anlegen“ (Teil 2), Sound-Fragen im Quiz, Beichten in den Overlay-Umschalter, 9:16-Variante von Spy Master.
+  + Tab „Spiele anlegen“ (Teil 2), ~~Sound-Fragen im Quiz~~ (erledigt), Beichten in den Overlay-Umschalter, 9:16-Variante von Spy Master.
 - ✅ **Automatisches Umschalten des Overlays:** `/overlay.html` zeigt je nach `state.activeGame` das Quizbrett (`jeopardy`)
   oder Spy Master (`spy`). Umschalter: Dropdown „Overlay zeigt“ im Haupt-Moderator-Kopf und Schalter in der Spy-Live-Steuerung;
   `SPY_START_ROUND` stellt automatisch auf Spy Master. Im OBS reicht also EINE Browser-Quelle (`/overlay.html`).
@@ -159,7 +196,7 @@ gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 - ⬜ Soundboard-UI, Mehrfach-Show-UI, restliche Spiele, Tastatur-Shortcuts
 
 **Nächster konkreter Schritt (Vorschlag):**
-→ **Admin-Seite Teil 2: Tab „Spiele anlegen“** (Plan siehe erster Punkt oben). Danach: Sound-Fragen im Quiz, Beichten in den Overlay-Umschalter,
+→ **Admin-Seite Teil 2: Tab „Spiele anlegen“** (oder, falls gewünscht: Quiz-Arena-Avatar-Baukasten an die Spieler-Datenbank anbinden) (Plan siehe Punkt „Admin-Seite, Teil 1“ oben). Danach: Beichten in den Overlay-Umschalter,
 9:16-Variante von Spy Master, Quiz-Arena-Anbindung, Emoji-Rätsel-Oberfläche.
 
 **So startest du damit einen neuen Chat:**
@@ -425,7 +462,7 @@ Der komplette Anwendungszustand ist ein einziges JSON-Objekt. Aktuelle Struktur
           "question": "",
           "answer": "",
           "answered": false,
-          "mediaType": "none",        // "none" | "image" (audio ist vorgesehen, noch ohne UI)
+          "mediaType": "none",        // "none" | "image" | "audio" (Sound-Frage)
           "mediaData": "",            // dataURL — wird NICHT über SSE/GET /api/state verschickt
           "mediaName": "",            // ursprünglicher Dateiname (für Text-Export/-Import)
           "mediaVer": 0               // Zeitstempel der letzten Bildänderung (Cache-Busting)
@@ -546,6 +583,8 @@ Header `x-auth-token` mit.
 | `MARK_ANSWERED` | `{ boardId, catId, qId, answered }` |
 | `RESET_BOARD` | `{ boardId? }` (ohne `boardId`: alle Bretter; Punkte bleiben; blendet Gewinner aus) |
 | `SHOW_WINNER` / `HIDE_WINNER` | – (Gewinner-Animation manuell ein/aus; automatisch via `settings.autoWinner`) |
+| `SOUND_PLAY` | `{ qId? }` (Sound der Frage im Overlay abspielen, ohne qId = offene Frage; immer von vorn) |
+| `SOUND_STOP` | – (Ton im Overlay anhalten) |
 
 **Text-Import-Format** (im Moderator, Tab „Fragen & Kategorien“ → „Schnell-Import per Text“; wird im Browser
 geparst, dann als `IMPORT_BOARD` gesendet):
@@ -690,13 +729,14 @@ Keine Installation von Paketen nötig. Standardmäßig auf Port 3000
 - Admin (Show vorbereiten: Spieler, Design, Quiz, Beichten, Spy Master): `http://localhost:3000/admin.html`
 - Moderator: `http://localhost:3000/moderator.html`
 - Overlay (für OBS Browser-Quelle): `http://localhost:3000/overlay.html`
+- Leaderboard (öffentlich, für Zuschauer): `http://localhost:3000/leaderboard.html`
 
 ### Umgebungsvariablen
 | Variable | Zweck | Standard |
 |---|---|---|
 | `PORT` | HTTP-Port des Servers | `3000` |
 | `MOD_PASSWORD` | Passwort für die Moderator-Ansicht (aus ihm wird auch der Token-Schlüssel abgeleitet) | `admin123` (unsicher — für Online-Betrieb unbedingt setzen!) |
-| `DATA_DIR` | Ordner für `state.json` + Shows, z. B. Mount-Pfad einer Render-Disk (`/var/data`) | `./data` |
+| `DATA_DIR` | Ordner für `state.json`, Shows **und die Spieler-Datenbank** (`roster/`), z. B. Mount-Pfad einer Render-Disk (`/var/data`). Für das Leaderboard Pflicht im Online-Betrieb | `./data` |
 
 ### Online-Hosting (aktuell z. B. auf Render)
 Damit auch entfernte Kolleg:innen moderieren können, läuft die App bereits
@@ -704,6 +744,9 @@ bei Render.com (Node-Web-Service, Start-Kommando `node server.js`).
 Wichtige Punkte dabei:
 - `MOD_PASSWORD` als Environment-Variable in Render setzen (sonst gilt der
   unsichere Standardwert).
+- **Spieler-Datenbank / Leaderboard dauerhaft speichern:** Instance Type mindestens **Starter** (kostenlose Instanzen können keine
+  Disk haben) → Settings → **Disks** → Disk anlegen, Mount Path `/var/data`, 1 GB → Environment `DATA_DIR=/var/data`.
+  Danach liegen `state.json`, Shows und `roster/` auf der Disk und überleben Neustarts/Deploys.
 - Kostenlose Render-Instanzen können bei Inaktivität neu starten — dabei
   geht der Inhalt von `data/` (lokale Festplatte) verloren, sofern kein
   persistentes Volume gebucht ist. Deshalb existiert die

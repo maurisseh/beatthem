@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jackpot — Leaderboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/home/home.css">
+  <link rel="stylesheet" href="/leaderboard/leaderboard.css">
+</head>
+<body class="home-body lb-body">
+  <div class="home-bg" aria-hidden="true">
+    <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+  </div>
+
+  <main class="lb">
+    <header class="lb-head">
+      <img id="lbLogo" class="lb-logo hidden" alt="">
+      <h1 id="lbTitle" class="lb-title">Jackpot</h1>
+      <p class="lb-kicker">Leaderboard</p>
+      <nav id="lbSeasons" class="lb-seasons" aria-label="Season wählen"></nav>
+      <p id="lbMeta" class="lb-meta"></p>
+    </header>
+
+    <section id="lbPodium" class="lb-podium" aria-label="Top 3"></section>
+    <section class="lb-table-wrap">
+      <ol id="lbList" class="lb-list"></ol>
+      <p id="lbEmpty" class="lb-empty hidden">In dieser Season wurde noch nichts gespielt.</p>
+    </section>
+
+    <section class="lb-recent-wrap">
+      <h2>Letzte Spiele</h2>
+      <ul id="lbRecent" class="lb-recent"></ul>
+    </section>
+  </main>
+
+  <!-- Spielerprofil -->
+  <div id="lbDlg" class="dlg hidden" role="dialog" aria-modal="true" aria-labelledby="lbpName">
+    <div class="dlg-card lb-profile">
+      <button id="lbClose" class="lb-x" type="button" aria-label="Schließen">✕</button>
+      <div id="lbProfile"></div>
+    </div>
+  </div>
+
+  <script src="/leaderboard/leaderboard.js"></script>
+</body>
+</html>

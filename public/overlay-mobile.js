@@ -103,6 +103,7 @@ function renderMiddle(state) {
   // Schriftgröße an die Textlänge anpassen, Bild bekommt den Rest der Höhe
   const text = q.question || '';
   const hasImg = q.mediaType === 'image';
+  const hasSound = q.mediaType === 'audio';
   const fs = text.length > 300 ? 32 : text.length > 220 ? 36 : text.length > 150 ? 42 : text.length > 90 ? 48 : 56;
   const lines = Math.ceil((text.length * fs * 0.5) / 920);
   const textH = text ? lines * fs * 1.25 : 0;
@@ -118,11 +119,13 @@ function renderMiddle(state) {
     ${jp.timer && jp.timer.visible ? `<div class="q-timer" id="q-timer">${formatTimer(timerSecondsLeft(jp.timer))}</div>` : ''}
     ${text ? `<div class="question-text">${escapeHtml(text)}</div>` : ''}
     ${hasImg ? `<img class="m-img" src="${questionImageUrl(q)}" alt="">` : ''}
-    ${!text && !hasImg ? '<div class="question-text">(Keine Frage hinterlegt)</div>' : ''}
+    ${hasSound ? soundVisualHtml(false) : ''}
+    ${!text && !hasImg && !hasSound ? '<div class="question-text">(Keine Frage hinterlegt)</div>' : ''}
     ${jp.showAnswer ? `<div class="answer-text">${escapeHtml(q.answer || '(Keine Antwort hinterlegt)')}</div>` : ''}
   `;
   middleEl.appendChild(card);
   const tm = card.querySelector('#q-timer'); if (tm) paintTimer(tm, jp.timer);
+  SoundPlayer.paint();
 }
 
 // ---------- Gewinner (schlicht: Titel, großer Avatar, Konfetti) ----------
@@ -258,7 +261,9 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
-connectLiveState((s) => { lastState = s; render(s); });
+// Ton im 9:16-Overlay nur mit ?sound=1 (sonst wäre er doppelt, wenn 16:9 und 9:16 gleichzeitig in OBS laufen)
+const MOBILE_SOUND = new URLSearchParams(location.search).get('sound') === '1';
+connectLiveState((s) => { lastState = s; SoundPlayer.sync(s, MOBILE_SOUND); render(s); });
 
 setInterval(() => {
   const el = document.getElementById('q-timer');

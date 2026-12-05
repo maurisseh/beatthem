@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const home = require('./server-home'); // Startseite / Spielauswahl
+const roster = require('./server-roster'); // Spieler-Datenbank, Seasons, Leaderboard (eigene Datei in DATA_DIR/roster)
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -42,6 +43,7 @@ function isAuthed(req) { return verifyToken(req.headers['x-auth-token']); }
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(SHOWS_DIR)) fs.mkdirSync(SHOWS_DIR, { recursive: true });
+roster.init(DATA_DIR);
 
 // ============================================================
 // Default-State (modular: jedes Spiel lebt unter state.games.<id>)
@@ -56,7 +58,7 @@ function makeQuestion(value) {
     question: '',
     answer: '',
     answered: false,
-    mediaType: 'none', // 'none' | 'image' | 'audio'
+    mediaType: 'none', // 'none' | 'image' | 'audio' (Sound-Frage, kurze Audiodatei)
     mediaData: '',     // dataURL (wird NICHT über SSE/state verschickt, sondern über /media/q/<id>)
     mediaName: '',     // Dateiname des Bildes (für Text-Export/Import)
     mediaVer: 0        // Zeitstempel der letzten Bildänderung (Cache-Busting)
@@ -120,7 +122,8 @@ function defaultJeopardy() {
     winnerShown: false,           // Gewinner-Animation im Overlay aktiv?
     winnerTs: 0,                  // Zeitstempel, damit die Animation bei erneutem Start neu läuft
     triedIds: [],                 // Spieler, die bei der offenen Frage schon falsch geantwortet haben
-    timer: { duration: 30, remainingMs: 30000, startedAt: 0, running: false, visible: false }
+    timer: { duration: 30, remainingMs: 30000, startedAt: 0, running: false, visible: false },
+    sound: { qId: null, ts: 0, playing: false } // Sound-Frage: Abspiel-Signal ans Overlay (ts = Startzeitpunkt)
   };
 }
 
@@ -295,6 +298,7 @@ function deepMergeDefaults(loaded) {
   delete J.round; delete J.round1; delete J.round2;
   if (!Array.isArray(J.triedIds)) J.triedIds = [];
   J.timer = { ...defaultJeopardy().timer, ...(J.timer || {}) };
+  J.sound = { ...defaultJeopardy().sound, ...(J.sound || {}) };
   if (!Array.isArray(J.boards) || J.boards.length === 0) J.boards = defaultJeopardy().boards;
   J.boards.forEach((bd, i) => {
     if (!bd.id) bd.id = uid();
@@ -464,6 +468,12 @@ function closeActiveIfMissing() {
   }
 }
 
+// Medientyp aus der dataURL ableiten: data:audio/... = Sound-Frage, sonst Bild
+const MAX_SOUND_DATAURL = 3 * 1024 * 1024; // ca. 2,2 MB Audiodatei (5–10 s mp3 sind meist < 300 KB)
+function mediaTypeOf(dataUrl) { return /^data:audio\//i.test(dataUrl || '') ? 'audio' : 'image'; }
+function mediaAllowed(dataUrl) { return mediaTypeOf(dataUrl) !== 'audio' || dataUrl.length <= MAX_SOUND_DATAURL; }
+function soundStop() { const s = jp().sound; if (s) { s.playing = false; s.ts = Date.now(); } }
+
 function resetQuestion(q) {
   q.question = ''; q.answer = ''; q.answered = false;
   q.mediaType = 'none'; q.mediaData = ''; q.mediaName = ''; q.mediaVer = 0;
@@ -476,7 +486,7 @@ function allQuestionsAnswered() {
   for (const board of jp().boards) {
     for (const cat of board.categories) {
       for (const q of cat.questions) {
-        const filled = !!(q.question && q.question.trim()) || q.mediaType === 'image';
+        const filled = !!(q.question && q.question.trim()) || q.mediaType === 'image' || q.mediaType === 'audio';
         if (!filled) continue;
         relevant++;
         if (!q.answered) return false;
@@ -501,7 +511,7 @@ function timerReset() {
   const t = jp().timer;
   t.running = false; t.visible = false; t.startedAt = 0; t.remainingMs = t.duration * 1000;
 }
-function clearQuestionRound() { jp().triedIds = []; timerReset(); }
+function clearQuestionRound() { jp().triedIds = []; timerReset(); if (jp().sound && jp().sound.playing) soundStop(); }
 
 // nächster Spieler in der Reihenfolge der Spielerliste ist dran
 function advanceTurn() {
@@ -554,7 +564,7 @@ function applyAction(action) {
         color: payload.color || '#95a5a6',
         side: payload.side || (state.players.length % 2 === 0 ? 'left' : 'right'),
         avatar: payload.avatar || '' // PNG als dataURL oder URL
-      });
+      }); // Spieler aus der Datenbank haben zusätzlich rosterId (wird über /api/roster angelegt)
       break;
 
     case 'REMOVE_PLAYER':
@@ -697,7 +707,8 @@ function applyAction(action) {
     case 'EDIT_QUESTION_MEDIA': { // { boardId, catId, qId, mediaType, mediaData, mediaName }
       const found = findQuestion(payload.boardId, payload.catId, payload.qId);
       if (found) {
-        found.q.mediaType = payload.mediaData ? (payload.mediaType || 'image') : 'none';
+        if (payload.mediaData && !mediaAllowed(payload.mediaData)) break; // Sound zu groß
+        found.q.mediaType = payload.mediaData ? mediaTypeOf(payload.mediaData) : 'none';
         found.q.mediaData = payload.mediaData || '';
         found.q.mediaName = payload.mediaData ? String(payload.mediaName || '').slice(0, 120) : '';
         found.q.mediaVer = Date.now();
@@ -716,7 +727,7 @@ function applyAction(action) {
 
       // Ein noch leeres Brett (keine Fragen, Standardnamen) wird automatisch auf die genutzten Kategorien zugeschnitten
       const untouched = board.categories.every(c =>
-        /^Kategorie \d+$/.test(c.name) && c.questions.every(q => !q.question && !q.answer && q.mediaType !== 'image'));
+        /^Kategorie \d+$/.test(c.name) && c.questions.every(q => !q.question && !q.answer && (q.mediaType || 'none') === 'none'));
 
       if (payload.replace) {
         board.categories.forEach((cat, i) => {
@@ -744,8 +755,8 @@ function applyAction(action) {
         if (!q) return;
         if (typeof it.question === 'string') q.question = it.question;
         if (typeof it.answer === 'string') q.answer = it.answer;
-        if (it.media && typeof it.media.dataUrl === 'string' && it.media.dataUrl.startsWith('data:')) {
-          q.mediaType = 'image';
+        if (it.media && typeof it.media.dataUrl === 'string' && it.media.dataUrl.startsWith('data:') && mediaAllowed(it.media.dataUrl)) {
+          q.mediaType = mediaTypeOf(it.media.dataUrl);
           q.mediaData = it.media.dataUrl;
           q.mediaName = String(it.media.name || '').slice(0, 120);
           q.mediaVer = Date.now();
@@ -853,6 +864,18 @@ function applyAction(action) {
 
     case 'TIMER_RESET':
       timerReset();
+      break;
+
+    // ---- Sound-Frage: Abspielen im Overlay (OBS) ----
+    case 'SOUND_PLAY': { // { qId? } – ohne qId: offene Frage; spielt immer von vorn
+      const qId = (payload && payload.qId) || (jp().activeQuestion && jp().activeQuestion.qId);
+      const q = qId && findQuestionById(qId);
+      if (q && q.mediaType === 'audio') jp().sound = { qId, ts: Date.now(), playing: true };
+      break;
+    }
+
+    case 'SOUND_STOP':
+      soundStop();
       break;
 
     case 'TOGGLE_ANSWER':
@@ -1224,6 +1247,12 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, spy: sd(), players: state.players.map(p => ({ id: p.id, name: p.name, color: p.color, avatar: p.avatar })), updatedAt: state.meta.updatedAt });
   }
 
+  // Spieler-Datenbank / Leaderboard: /api/leaderboard (öffentlich), /media/roster/<id>, /api/roster* (Login)
+  if (roster.handleRequest(req, res, {
+    getState: () => state, isAuthed, readBody, sendJson,
+    onStateChange: () => { saveState(); broadcastState(); }
+  })) return;
+
   // Kachelbild der Startseite: /media/home/<quiz|beichten|spy>?v=<imageVer>
   if (home.handleHomeMedia(req, res, state)) return;
 
@@ -1285,7 +1314,9 @@ const server = http.createServer(async (req, res) => {
   if (req.url === '/api/action' && req.method === 'POST') {
     try {
       const action = await readBody(req);
+      const endedBefore = roster.snapshot(state);
       applyAction(action);
+      try { roster.afterAction(state, endedBefore, action); } catch (e) { console.error('Leaderboard-Wertung fehlgeschlagen:', e); }
       saveState();
       broadcastState();
       // Show-Regie: nach der Auswahl-Animation automatisch ins gewählte Spiel wechseln
@@ -1333,6 +1364,7 @@ const server = http.createServer(async (req, res) => {
       const file = path.join(SHOWS_DIR, id + '.json');
       const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
       state = deepMergeDefaults(migrateOldState(raw));
+      roster.clearActive();
       saveState();
       broadcastState();
       return sendJson(res, 200, { ok: true });
@@ -1356,6 +1388,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const { name } = await readBody(req);
       state = defaultState();
+      roster.clearActive();
       if (name) state.meta.name = name;
       saveState();
       broadcastState();
@@ -1373,6 +1406,7 @@ server.listen(PORT, () => {
   console.log(' Jackpot (Beat the M) — Gameshow-Plattform läuft!');
   console.log(` Moderator:  http://localhost:${PORT}/moderator.html`);
   console.log(` Overlay:    http://localhost:${PORT}/overlay.html`);
+  console.log(` Leaderboard: http://localhost:${PORT}/leaderboard.html`);
   console.log(` Moderator-Passwort: ${MOD_PASSWORD}`);
   console.log('==========================================');
 });
