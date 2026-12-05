@@ -24,6 +24,10 @@
       panel: 'twitch',
       hint: 'Twitch-Chat anonym mitlesen (ohne Login/API-Key), Chat-Box im Overlay, Chatter sperren, Chat-Liga. Öffentlich: <a href="/leaderboard.html#chat" target="_blank" rel="noopener">Chat-Liga ↗</a>'
     },
+    site: {
+      panel: 'site',
+      hint: 'Öffentliche Zuschauerseite: nächste Show (Countdown), Links, Impressum & Datenschutz. Ansehen: <a href="/" target="_blank" rel="noopener">Startseite ↗</a>'
+    },
     quiz: {
       frame: 'mod', url: '/moderator.html?embed=quiz',
       hint: 'Bretter, Kategorien und Fragen vorbereiten. Live-Steuerung in der Show: <a href="/moderator.html">Quiz-Moderator ↗</a>'
@@ -42,7 +46,8 @@
   // Eigene Bereiche (kein iframe): Tab-Name → Element + Modul (window.<mod>.open(el) / .close())
   const PANELS = {
     roster: { el: '#admRoster', mod: 'JackpotRoster' },
-    twitch: { el: '#admTwitch', mod: 'JackpotTwitch' }
+    twitch: { el: '#admTwitch', mod: 'JackpotTwitch' },
+    site: { el: '#admSite', mod: 'JackpotSiteAdmin' }
   };
   const frames = {};        // name → iframe
   const ready = {};         // name → true, sobald die eingebettete Seite geladen ist

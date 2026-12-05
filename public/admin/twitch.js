@@ -9,11 +9,18 @@
     off: ['Aus', 'off'], connecting: ['Verbinde …', 'wait'], joining: ['Betrete Kanal …', 'wait'],
     connected: ['Verbunden', 'ok'], waiting: ['Getrennt – neuer Versuch läuft', 'warn'], error: ['Fehler', 'err']
   };
-  const CORNERS = [['tl', 'oben links'], ['tr', 'oben rechts'], ['bl', 'unten links'], ['br', 'unten rechts']];
+  // [Wert, Tooltip, kurze Beschriftung in der Mini-Bühne]
+  const CORNERS = [['tl', 'oben links', 'oben'], ['tr', 'oben rechts', 'oben'], ['bl', 'links über den Avataren', 'über Avataren'], ['br', 'rechts über den Avataren', 'über Avataren'], ['blb', 'ganz unten links', 'ganz unten'], ['brb', 'ganz unten rechts', 'ganz unten']];
   const EMOTE_URL = id => `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(id)}/default/dark/1.0`;
 
   let root = null, info = null, chat = null, live = [], es = null, chatTimer = 0, tickTimer = 0;
   let filter = '', show = 'all', bound = false;
+  // Optionen der eigenen OBS-Chat-Quelle (/chat.html) – nur in diesem Browser gemerkt, landen in der Adresse
+  let obs = { style: 'box', size: 'm', max: 15, fade: 0 };
+  try { obs = { ...obs, ...JSON.parse(localStorage.getItem('jackpotObsChat') || '{}') }; } catch (e) { /* Standard */ }
+  function obsUrl() {
+    return `${location.origin}/chat.html?style=${encodeURIComponent(obs.style)}&size=${encodeURIComponent(obs.size)}&max=${Number(obs.max) || 15}&fade=${Number(obs.fade) || 0}`;
+  }
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const num = (n) => Number(n || 0).toLocaleString('de-DE');
@@ -99,7 +106,7 @@
   function cornerPicker(o) {
     // Mini-Bühne 16:9 mit Facecam-Platz (unten Mitte) – zeigt, wo die Box sitzt
     return `<div class="tw-stage" aria-label="Ecke wählen">
-      ${CORNERS.map(([k, label]) => `<button type="button" class="tw-corner tw-c-${k}${o.corner === k ? ' is-on' : ''}" data-do="corner" data-v="${k}" title="${label}" aria-pressed="${o.corner === k}"><span>${label}</span></button>`).join('')}
+      ${CORNERS.map(([k, label, short]) => `<button type="button" class="tw-corner tw-c-${k}${o.corner === k ? ' is-on' : ''}" data-do="corner" data-v="${k}" title="${label}" aria-label="${label}" aria-pressed="${o.corner === k}"><span>${short}</span></button>`).join('')}
       <span class="tw-cam" title="Deine Facecam – hier liegt die Chat-Box nie">Facecam</span>
     </div>`;
   }
@@ -189,6 +196,11 @@
           <div class="tw-ovgrid">
             ${cornerPicker(o)}
             <div class="tw-ovset">
+              <label>Darstellung
+                <select class="rs-input" data-do="ov-style">
+                  <option value="bubbles"${o.style !== 'box' ? ' selected' : ''}>Einzelne Blasen</option>
+                  <option value="box"${o.style === 'box' ? ' selected' : ''}>Ein Kasten</option>
+                </select></label>
               <label>Größe
                 <select class="rs-input" data-do="ov-size">
                   <option value="s"${o.size === 's' ? ' selected' : ''}>Klein</option>
@@ -208,8 +220,26 @@
             <button class="glass-btn" data-do="clear" type="button">Box leeren</button>
             <a class="glass-btn" href="/overlay.html" target="_blank" rel="noopener">📺 Overlay ↗</a>
           </div>
-          <p class="rs-sub">Die Box sitzt in der gewählten Ecke – <b>nie über deiner Facecam</b> (unten Mitte). Unten links/rechts liegt sie über den Spieler-Avataren,
-            während der Gewinner-Animation wird sie ausgeblendet. Gelöschte Nachrichten und Timeouts deiner Mods verschwinden auch im Overlay.</p>
+          <p class="rs-sub">Die Box sitzt in der gewählten Ecke – <b>nie über deiner Facecam</b> (unten Mitte). „Über Avataren“ endet oberhalb der Spieler-Avatare,
+            „ganz unten“ sitzt direkt in der Ecke (deckt bei 3–4 Spielern den äußeren Avatar teilweise ab). Während der Gewinner-Animation wird sie ausgeblendet.
+            Gelöschte Nachrichten und Timeouts deiner Mods verschwinden auch im Overlay.</p>
+        </section>
+
+        <section class="rs-card">
+          <div class="rs-head"><h2>Chat als eigene OBS-Quelle</h2></div>
+          <p class="rs-sub">Nur der Chat, unabhängig vom Spiel-Overlay – z. B. für deine Just-Chatting-Szene oder als zweite Quelle, die du in OBS frei platzierst
+            und skalierst. Größe in OBS z. B. <b>450 × 700</b>, Hintergrund ist durchsichtig.</p>
+          <div class="tw-nums">
+            <label>Darstellung <span><select class="rs-input tw-obs" data-k="style"><option value="box"${obs.style === 'box' ? ' selected' : ''}>Ein Kasten</option><option value="bubbles"${obs.style === 'bubbles' ? ' selected' : ''}>Einzelne Blasen</option></select></span></label>
+            <label>Größe <span><select class="rs-input tw-obs" data-k="size"><option value="s"${obs.size === 's' ? ' selected' : ''}>Klein</option><option value="m"${obs.size === 'm' ? ' selected' : ''}>Mittel</option><option value="l"${obs.size === 'l' ? ' selected' : ''}>Groß</option></select></span></label>
+            <label>Nachrichten <span><input class="rs-input tw-obs" data-k="max" type="number" min="3" max="30" value="${obs.max}"></span></label>
+            <label>Ausblenden (s) <span><input class="rs-input tw-obs" data-k="fade" type="number" min="0" max="600" value="${obs.fade}"></span></label>
+          </div>
+          <div class="tw-url"><code id="twObsUrl">${esc(obsUrl())}</code></div>
+          <div class="rs-row">
+            <button class="glass-btn primary" data-do="obs-copy" type="button">📋 Adresse kopieren</button>
+            <a class="glass-btn" href="${esc(obsUrl())}" target="_blank" rel="noopener">👁 Ansehen ↗</a>
+          </div>
         </section>
       </div>
 
@@ -218,10 +248,26 @@
           <div class="rs-head"><h2>Live-Chat</h2><span class="rs-sub">die letzten ${live.length} Nachrichten</span></div>
           ${liveHtml()}
         </section>
+        <section class="rs-card tw-games">
+          <div class="rs-head"><h2>Chat-Spiele</h2></div>
+          <label class="tw-gamerow"><span><b>🎯 Quiz: Antworten im Chat</b><small>Zuschauer schreiben die Antwort in den Chat – 10 / 7 / 5 Punkte für die ersten drei richtigen, jede weitere richtige 3.</small></span>
+            <span class="tw-switch"><input type="checkbox" data-do="g-quiz" ${c.games && c.games.quiz.enabled ? 'checked' : ''}><span></span></span></label>
+          <div class="tw-nums">
+            <label>Antwortfenster <span><input class="rs-input" type="number" min="5" max="120" step="1" value="${c.games ? c.games.quiz.windowSec : 15}" data-do="g-window"> s</span></label>
+            <label>Stream-Verzögerung <span><input class="rs-input" type="number" min="0" max="30" step="0.5" value="${c.delaySec}" data-do="g-delay"> s</span></label>
+          </div>
+          <p class="rs-sub">Das Fenster startet erst, wenn die Frage im Stream bei den Zuschauern angekommen ist (Verzögerung). Richtwert: mit „Niedriger Latenz“
+            in deinen Twitch-Stream-Einstellungen meist 2–4 s, sonst eher 5–10 s – am besten einmal selbst messen (Uhr ins Bild halten, im Stream vergleichen).
+            Pro Zuschauer zählt nur die <b>erste</b> Nachricht. Kleine Tippfehler, Groß/Klein, Umlaute, Satzzeichen und Artikel sind egal;
+            mehrere richtige Antworten trennst du bei der Frage mit <code>/</code> (z. B. <code>Rom / Roma</code>).</p>
+          <label class="tw-gamerow"><span><b>🕵️ Spy Master: Chat-Voting</b><small>Karten sind 1–6 nummeriert (links 1–3, rechts 4–6). Der Chat schreibt <code>!1</code>…<code>!6</code> = „diese Karte lügt“.
+            Offen ab dem Aufdecken bis zum ersten Buzzer. Richtig = 5 Punkte, die ersten drei richtigen +3/+2/+1.</small></span>
+            <span class="tw-switch"><input type="checkbox" data-do="g-spy" ${c.games && c.games.spy && c.games.spy.enabled ? 'checked' : ''}><span></span></span></label>
+        </section>
         <section class="rs-card tw-league">
           <div class="rs-kicker">Chat-Liga · ${esc(chat ? chat.seasonName : '')}</div>
           <p class="rs-sub">Zuschauer sammeln eigene Punkte – getrennt von den Kandidaten, pro Season. Punkte kommen aus den Chat-Spielen
-            (Quiz-Antworten im Chat, Spy-Master-Voting – folgen) oder hier per <b>± Pkt.</b> in der Chatter-Liste.</p>
+            (Quiz-Antworten im Chat, Spy-Master-Voting) oder hier per <b>± Pkt.</b> in der Chatter-Liste.</p>
           <p class="rs-sub"><b>Ein Mensch = eine Twitch-ID:</b> Verknüpfst du einen Chatter mit einem Kandidaten-Profil, gehören seine Chat-Punkte zu diesem Profil
             (eigene Spalte „Chat-Liga“). Den Twitch-Namen kannst du auch direkt im Tab „Spieler &amp; Seasons“ beim Profil eintragen – noch bevor die Person chattet.</p>
           <div class="rs-row"><a class="glass-btn" href="/leaderboard.html#chat" target="_blank" rel="noopener">🏆 Chat-Liga ansehen ↗</a></div>
@@ -249,6 +295,12 @@
       case 'reconnect': twitchAct('RECONNECT', {}, 'Verbinde neu …'); break;
       case 'test': twitchAct('TEST', {}, 'Testnachricht im Overlay'); break;
       case 'clear': twitchAct('CLEAR', {}, 'Box geleert'); break;
+      case 'obs-copy': {
+        const url = obsUrl();
+        (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Adresse kopiert – in OBS als Browserquelle einfügen'))
+          .catch(() => { prompt('Adresse kopieren:', url); });
+        break;
+      }
       case 'ban': rosterAct('CHATTER_BAN', { twitchId: id, banned: !!el.dataset.v }, el.dataset.v ? 'Gesperrt' : 'Entsperrt').then(() => { if (el.dataset.v) { live = live.filter(m => m.userId !== id); render(); } }); break;
       case 'delete':
         if (confirm(`„${c ? c.name : id}“ löschen?\nAlle Chat-Punkte dieser Person werden entfernt. Schreibt sie wieder im Chat, taucht sie neu auf.\n(Für Bots/Cheater besser „sperren“.)`)) rosterAct('CHATTER_DELETE', { twitchId: id }, 'Gelöscht');
@@ -274,6 +326,12 @@
     else if (d === 'ov-max') setOverlay({ max: Number(el.value) });
     else if (d === 'ov-fade') setOverlay({ fadeSec: Number(el.value) });
     else if (d === 'show') { show = el.value; render(); }
+    else if (d === 'ov-style') setOverlay({ style: el.value });
+    else if (el.classList.contains('tw-obs')) { obs[el.dataset.k] = el.value; try { localStorage.setItem('jackpotObsChat', JSON.stringify(obs)); } catch (e) { /* egal */ } render(); }
+    else if (d === 'g-quiz') twitchAct('CONFIG', { games: { quiz: { enabled: el.checked } } }, el.checked ? 'Chat-Quiz an' : 'Chat-Quiz aus');
+    else if (d === 'g-spy') twitchAct('CONFIG', { games: { spy: { enabled: el.checked } } }, el.checked ? 'Chat-Voting an' : 'Chat-Voting aus');
+    else if (d === 'g-window') twitchAct('CONFIG', { games: { quiz: { windowSec: Number(el.value) } } }, 'Gespeichert');
+    else if (d === 'g-delay') twitchAct('CONFIG', { delaySec: Number(String(el.value).replace(',', '.')) }, 'Gespeichert');
     else if (d === 'link') rosterAct('CHATTER_LINK', { twitchId: el.dataset.id, rosterId: el.value || null }, el.value ? 'Verknüpft' : 'Verknüpfung gelöst');
   }
 

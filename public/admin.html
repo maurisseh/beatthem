@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/admin/admin.css">
   <link rel="stylesheet" href="/admin/roster.css">
   <link rel="stylesheet" href="/admin/twitch.css">
+  <link rel="stylesheet" href="/creator/creator.css">
 </head>
 <body class="home-body admin-body">
   <div class="home-bg" aria-hidden="true">
@@ -19,7 +20,7 @@
 
   <div class="adm">
     <header class="adm-head">
-      <a class="adm-brand" href="/" title="Zur Startseite / Regie">
+      <a class="adm-brand" href="/studio" title="Regie">
         <img id="admLogo" class="adm-logo hidden" alt="">
         <span id="admName" class="adm-name">Jackpot</span>
         <span class="adm-badge">Admin</span>
@@ -28,12 +29,13 @@
         <button class="adm-tab" role="tab" data-tab="show" type="button"><span>🎛</span>Show</button>
         <button class="adm-tab" role="tab" data-tab="spieler" type="button"><span>🏆</span>Spieler &amp; Seasons</button>
         <button class="adm-tab" role="tab" data-tab="twitch" type="button"><span>💬</span>Twitch-Chat</button>
+        <button class="adm-tab" role="tab" data-tab="site" type="button"><span>🌐</span>Website</button>
         <button class="adm-tab" role="tab" data-tab="quiz" type="button"><span>🎯</span>Quiz</button>
         <button class="adm-tab" role="tab" data-tab="beichten" type="button"><span>🤫</span>Beichten</button>
         <button class="adm-tab" role="tab" data-tab="spy" type="button"><span>🕵️</span>Spy Master</button>
       </nav>
       <div class="adm-links">
-        <a class="glass-btn" href="/">← Regie</a>
+        <a class="glass-btn" href="/studio">← Regie</a>
         <a class="glass-btn" href="/overlay.html" target="_blank" rel="noopener">📺 Overlay</a>
         <button id="admLogout" class="glass-btn hidden" type="button">Abmelden</button>
       </div>
@@ -50,6 +52,8 @@
       <section id="admRoster" class="adm-panel" aria-label="Spieler-Datenbank"></section>
       <!-- Eigener Bereich: Twitch-Chat (Kanal, Overlay-Box, Chatter, Chat-Liga) – /admin/twitch.js -->
       <section id="admTwitch" class="adm-panel" aria-label="Twitch-Chat"></section>
+      <!-- Eigener Bereich: öffentliche Website (nächste Show, Links, Impressum) – /admin/site.js -->
+      <section id="admSite" class="adm-panel" aria-label="Website"></section>
     </main>
   </div>
 
@@ -61,14 +65,18 @@
       <input id="loginPw" type="password" placeholder="Passwort" autocomplete="current-password" required>
       <p id="loginErr" class="dlg-err hidden">Falsches Passwort.</p>
       <div class="dlg-row">
-        <a class="glass-btn" href="/">Zur Startseite</a>
+        <a class="glass-btn" href="/studio">Zur Regie</a>
         <button type="submit" class="glass-btn primary">Anmelden</button>
       </div>
     </form>
   </div>
 
+  <script src="/creator/catalog.js"></script>
+  <script src="/creator/render.js"></script>
+  <script src="/creator/creator-ui.js"></script>
   <script src="/admin/roster.js"></script>
   <script src="/admin/twitch.js"></script>
+  <script src="/admin/site.js"></script>
   <script src="/admin/admin.js"></script>
 </body>
 </html>

@@ -7,7 +7,10 @@ let winnerKey = null;
 let confettiRaf = null;
 
 initStage();
-ChatOverlay.attach(connectLiveState(renderOverlay)); // Chat-Box hört auf die Ereignisse „twitch“/„chat“ derselben Verbindung
+const liveEs = connectLiveState(renderOverlay);
+ChatOverlay.attach(liveEs);     // Chat-Box hört auf die Ereignisse „twitch“/„chat“ derselben Verbindung
+ChatQuizOverlay.attach(liveEs); // Chat-Quiz: Countdown, Top 3, Spielende („chatquiz“)
+ChatSpyOverlay.attach(liveEs);  // Spy Master: Chat-Voting („chatspy“)
 
 // Timer läuft lokal weiter (Start-Zeitpunkt kommt vom Server) – kein Neuaufbau nötig
 setInterval(() => {
@@ -41,6 +44,8 @@ function initStage() {
   SpyOverlay.mount(stageEl); // Spy-Master-Ansicht (wird nur gezeigt, wenn es das aktive Spiel ist)
   LobbyOverlay.mount(stageEl); // Show-Regie: Intro + Spielauswahl (activeGame === 'lobby')
   ChatOverlay.mount(stageEl); // Twitch-Chat-Box (Ecke + an/aus im Admin, nie über der Facecam)
+  ChatQuizOverlay.mount(stageEl); // Chat-Quiz: oben rechts + Chat-Champions am Spielende
+  ChatSpyOverlay.mount(stageEl);  // Spy Master: Chat-Voting (Mitte), Prozente auf den Karten, Endstand
 
   // Gewinner-Ebene (liegt über allem außer deiner Facecam-Umrandung)
   winnerLayer = document.createElement('div');
@@ -84,6 +89,8 @@ function setupStageScaling() {
 
 function renderOverlay(state) {
   lastState = state;
+  ChatQuizOverlay.render(state);
+  ChatSpyOverlay.render(state);
   SoundPlayer.sync(state, true); // Sound-Frage im Stream abspielen/stoppen
   const jp = state.games.jeopardy;
   applyThemeColors(state.settings);

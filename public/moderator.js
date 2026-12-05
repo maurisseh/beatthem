@@ -46,7 +46,7 @@ async function checkExistingLogin() {
 function startApp() {
   document.getElementById('login-screen').classList.add('hidden');
   document.getElementById('app-root').classList.remove('hidden');
-  connectLiveState((state) => {
+  const liveEs = connectLiveState((state) => {
     lastState = state;
     autoBackupTick(state);
     const gs = document.getElementById('game-select'); if (gs && document.activeElement !== gs) gs.value = ['spy', 'lobby'].includes(state.activeGame) ? state.activeGame : 'jeopardy';
@@ -58,6 +58,7 @@ function startApp() {
     if (activeTab === 'players') renderPlayersTab(state);
     if (activeTab === 'settings') renderSettingsTab(state);
   });
+  ChatQuizMod.attach(liveEs); // Chat-Quiz: Fenster, Antworten aus dem Twitch-Chat
 }
 
 checkExistingLogin();
@@ -223,7 +224,7 @@ function renderBoardTab(state) {
   board.categories.forEach(c => c.questions.forEach(q => { total++; if (q.answered) done++; }));
   const tools = document.getElementById('board-tools');
   tools.innerHTML = `<span>Brett: <b>${escapeHtml(board.name)}</b> · ${done}/${total} abgehakt</span>
-    <button class="btn-secondary" style="padding:5px 12px;font-size:12px;" onclick="resetBoard('${board.id}')">↺ Dieses Brett zurücksetzen</button>`;
+    <button class="btn-secondary" style="padding:5px 12px;font-size:12px;" onclick="resetBoard('${board.id}')">↺ Dieses Brett zurücksetzen</button>${ChatQuizMod.toolsHtml()}`;
 
   if (jp.activeQuestion) {
     const ref = jp.activeQuestion;
@@ -247,9 +248,11 @@ function renderBoardTab(state) {
         <button class="btn-secondary" onclick="markAnsweredAndClose('${ref.boardId}','${ref.catId}','${ref.qId}')">Als beantwortet markieren &amp; schließen</button>
         <button class="btn-secondary" onclick="sendAction('CLOSE_QUESTION')">Nur schließen (offen lassen)</button>
       </div>
+      <div id="mod-cq"></div>
       <div class="assign-points" id="assign-points"></div>
     `;
     area.appendChild(panel);
+    ChatQuizMod.paint();
     renderAnswerControls(state, q);
     return;
   }

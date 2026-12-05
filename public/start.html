@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jackpot — Die interaktive Gameshow auf Twitch</title>
+  <meta name="description" content="Jackpot – die interaktive Gameshow auf Twitch. Spiel im Chat mit, sammle Punkte in der Chat-Liga oder bewirb dich als Kandidat.">
+  <!-- Schriften lokal (keine Google-Server – DSGVO) -->
+  <link rel="stylesheet" href="/home/home.css">
+  <link rel="stylesheet" href="/site/site.css">
+  <link rel="stylesheet" href="/site/start.css">
+</head>
+<body class="home-body">
+  <div class="home-bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
+
+  <main class="pg">
+    <section class="st-hero">
+      <img id="stLogo" class="st-logo hidden" alt="">
+      <h1 id="stTitle" class="st-title">Jackpot</h1>
+      <p id="stTag" class="st-tag"></p>
+      <div class="st-next pg-card" id="stNext">
+        <div class="st-k">Nächste Show</div>
+        <div class="st-when" id="stWhen">…</div>
+        <div class="st-count" id="stCount" aria-live="polite"></div>
+        <div class="st-sched muted" id="stSched"></div>
+      </div>
+      <div class="btn-row center">
+        <a id="stTwitch" class="glass-btn primary hidden" href="#" target="_blank" rel="noopener">📺 Auf Twitch zuschauen</a>
+        <a class="glass-btn" href="/mitmachen">🎮 Kandidat werden</a>
+        <a class="glass-btn" href="/leaderboard">🏆 Leaderboard</a>
+      </div>
+    </section>
+
+    <section class="pg-card st-parade-wrap">
+      <div class="st-parade" id="stParade" aria-hidden="true"></div>
+      <div class="st-parade-txt">
+        <h2>Bau dir deinen <span class="grad">Charakter</span></h2>
+        <p>Jeder Kandidat spielt mit seiner eigenen Pixel-Figur. Frisur, Haare, Gesicht – alles deins. Outfits kannst du dir später mit Punkten holen.</p>
+        <div class="btn-row"><a class="glass-btn primary" href="/mitmachen">Charakter bauen & bewerben →</a></div>
+      </div>
+    </section>
+
+    <section class="st-season">
+      <div class="pg-card"><h2>🎤 Kandidaten <small id="stSeason1" class="muted"></small></h2><ol class="st-top" id="stTopShow"></ol><a class="st-more" href="/leaderboard">Ganze Rangliste →</a></div>
+      <div class="pg-card"><h2>💬 Chat-Liga <small id="stSeason2" class="muted"></small></h2><ol class="st-top" id="stTopChat"></ol><a class="st-more" href="/leaderboard#chat">Ganze Chat-Liga →</a></div>
+    </section>
+
+    <section class="pg-card">
+      <h2>So spielst du im Chat mit</h2>
+      <div class="st-how">
+        <div><b>🎯 Quiz</b><p>Sobald eine Frage im Stream erscheint, schreib die Antwort in den Chat. Die schnellsten Richtigen bekommen <b>10 / 7 / 5</b> Punkte, jede weitere richtige 3.</p></div>
+        <div><b>🕵️ Spy Master</b><p>Zwei Kandidaten, je zwei Wahrheiten und eine Lüge. Tippe <b>!1</b> bis <b>!6</b> – welche Karte lügt? Richtig = 5 Punkte, die Schnellsten bekommen Bonus.</p></div>
+        <div><b>🏆 Chat-Liga</b><p>Alle Punkte landen in deiner Chat-Liga – pro Season. Nur deine <b>erste</b> Nachricht pro Frage zählt, also überleg kurz!</p></div>
+      </div>
+      <div class="btn-row"><a class="glass-btn" href="/spiele">Alle Spiele ansehen →</a></div>
+    </section>
+  </main>
+
+  <script src="/creator/catalog.js"></script>
+  <script src="/creator/render.js"></script>
+  <script src="/site/site.js"></script>
+  <script src="/site/start.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Jackpot — Chat (OBS)</title>
+<!--
+  Eigene OBS-Browserquelle nur mit dem Twitch-Chat (unabhängig vom Spiel-Overlay).
+  Adresse mit Optionen, z. B.  /chat.html?style=box&size=m&max=15&fade=0
+    style = bubbles (einzelne Blasen) | box (ein Kasten)      size = s | m | l
+    max   = Anzahl Nachrichten (3–30)                           fade = Sekunden bis zum Ausblenden (0 = nie)
+  Ohne Angaben gelten die Einstellungen aus Admin → Twitch-Chat. Breite/Höhe stellst du in OBS ein (z. B. 450 × 700).
+-->
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/games/chat/chat-overlay.css">
+<style>
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: transparent !important; }
+  #wrap { position: absolute; inset: 10px; }
+</style>
+</head>
+<body class="overlay-body">
+  <div id="wrap"></div>
+<script src="client.js"></script>
+<script src="/games/chat/chat-overlay.js"></script>
+<script>
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const num = (k, min, max) => { const v = Number(q.get(k)); return q.has(k) && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.round(v))) : undefined; };
+    ChatOverlay.mount(document.getElementById('wrap'), {
+      standalone: true,
+      style: ['bubbles', 'box'].includes(q.get('style')) ? q.get('style') : undefined,
+      size: ['s', 'm', 'l'].includes(q.get('size')) ? q.get('size') : undefined,
+      max: num('max', 3, 30),
+      fadeSec: num('fade', 0, 600)
+    });
+    // Farben (Akzent für den Kopf) aus der Show übernehmen
+    const es = connectLiveState(state => applyThemeColors(state.settings));
+    ChatOverlay.attach(es);
+  })();
+</script>
+</body>
+</html>

@@ -15,7 +15,10 @@
 #chatbox.cb-tr { right: 24px; top: 104px; }              /* unter dem Brett-Namen oben rechts */
 #chatbox.cb-bl { left: 24px; bottom: 304px; justify-content: flex-end; }   /* Unterkante über den Avataren (y 776) */
 #chatbox.cb-br { right: 24px; bottom: 304px; justify-content: flex-end; }
-#chatbox.cb-bl, #chatbox.cb-br { flex-direction: column-reverse; }          /* Kopf unten, Liste wächst nach oben */
+#chatbox.cb-blb { left: 24px; bottom: 24px; }                              /* ganz unten links (liegt über äußeren Avataren) */
+#chatbox.cb-brb { right: 24px; bottom: 24px; }                             /* ganz unten rechts */
+#chatbox.cb-bubbles.cb-bl, #chatbox.cb-bubbles.cb-br,
+#chatbox.cb-bubbles.cb-blb, #chatbox.cb-bubbles.cb-brb { flex-direction: column-reverse; } /* Kopf unten, Liste wächst nach oben */
 #stage.winner-on #chatbox { opacity: 0; }                                   /* Gewinner-Animation gehört allein auf die Bühne */
 
 .cb-head {
@@ -27,10 +30,10 @@
   box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 20px -10px rgba(0,0,0,.8);
 }
 .cb-head i { width: 9px; height: 9px; border-radius: 50%; background: #ff3b5c; box-shadow: 0 0 10px #ff3b5c; font-style: normal; }
-#chatbox.cb-tr .cb-head, #chatbox.cb-br .cb-head { align-self: flex-end; }
+#chatbox.cb-tr .cb-head, #chatbox.cb-br .cb-head, #chatbox.cb-brb .cb-head { align-self: flex-end; }
 
 .cb-list { display: flex; flex-direction: column; gap: 6px; }
-#chatbox.cb-tr .cb-list, #chatbox.cb-br .cb-list { align-items: flex-end; }
+#chatbox.cb-tr .cb-list, #chatbox.cb-br .cb-list, #chatbox.cb-brb .cb-list { align-items: flex-end; }
 
 .cb-msg {
   max-width: 100%; padding: 7px 14px 8px; border-radius: 18px;
@@ -51,3 +54,18 @@
 
 @keyframes cb-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes cb-out { to { opacity: 0; transform: translateX(-12px); } }
+
+/* ---------- Stil „Kasten“: ein gemeinsamer Glas-Kasten statt einzelner Blasen ---------- */
+#chatbox.cb-box {
+  gap: 0; padding: 12px 16px 14px; border-radius: 24px;
+  background: linear-gradient(160deg, rgba(14,14,34,.88), rgba(10,10,26,.82));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 1px rgba(255,255,255,.08), 0 16px 34px -16px rgba(0,0,0,.9);
+}
+#chatbox.cb-box .cb-head { margin-bottom: 8px; }
+#chatbox.cb-box .cb-list { gap: 4px; align-items: stretch !important; }
+#chatbox.cb-box .cb-msg { padding: 3px 2px; border-radius: 0; background: none; box-shadow: none; }
+#chatbox.cb-box .cb-msg + .cb-msg { border-top: 1px solid rgba(255,255,255,.06); padding-top: 5px; }
+#chatbox.cb-box.cb-tr .cb-head, #chatbox.cb-box.cb-br .cb-head, #chatbox.cb-box.cb-brb .cb-head { align-self: flex-start; }
+
+/* ---------- eigene OBS-Quelle /chat.html: füllt die ganze Quelle, neueste Nachricht unten ---------- */
+#chatbox.cb-solo { position: absolute; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 100%; overflow: hidden; justify-content: flex-end; }

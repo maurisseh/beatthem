@@ -11,10 +11,99 @@ Dieser Block wird am Ende jeder Arbeits-Session aktualisiert. Er ist dafür da,
 dass ein neuer Claude-Chat (oder du selbst) in 10 Sekunden weiß, woran gerade
 gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 
-**Zuletzt aktualisiert:** nach **Chat 1 des Twitch-Plans: Twitch-Chat-Anbindung, Chat-Liga, Chat im Overlay** (Plan: `claude/plan-twitch-chat-interaktion.md` im Project);
-davor: Spieler-Datenbank + Season-Leaderboard, Sound-Fragen im Quiz, Admin-Seite Teil 1
+**Zuletzt aktualisiert:** nach **Chat 4: öffentliche Zuschauerseite**; davor **Chat 3: Spy-Master-Chat-Voting**; davor **Charakter-Creator + Bewerbung /mitmachen**; davor **Chat 2 des Twitch-Plans: Quiz – Antworten im Chat** (Plan: `claude/plan-twitch-chat-interaktion.md` im Project);
+davor: Chat 1 (Twitch-Chat-Anbindung, Chat-Liga, Chat im Overlay), Spieler-Datenbank + Season-Leaderboard, Sound-Fragen im Quiz
 
 **Funktioniert gerade:**
+- ✅ **ÖFFENTLICHE ZUSCHAUERSEITE (neu, Chat 4 des Twitch-Plans):** Adressen (in `serveStatic` per `ALIAS`): **`/`** = neue Startseite `public/start.html`
+  (+ `public/site/start.js/.css`: Logo/Titel, Untertitel, **„Nächste Show“ mit Countdown** Tage/Std/Min/Sek nach Server-Uhr, bis 4 h nach Beginn „Die Show läuft gerade!“,
+  „Wiederkehrend“-Text, Knöpfe Twitch/Kandidat werden/Leaderboard, **Charakter-Parade** (6 zufällige Figuren, hüpfen, Klick = neue), Top 3 Kandidaten + Top 3 Chat-Liga
+  der laufenden Season, „So spielst du im Chat mit“), **`/leaderboard`**, **`/spiele`** (`spiele.html`: Quiz, Spy Master, Beichten + wie der Chat mitspielt; Titelbilder =
+  Kachelbilder aus der Regie, falls hochgeladen), **`/mitmachen`**, **`/impressum`**, **`/datenschutz`** (Texte mit Feldern aus den Einstellungen, `public/site/legal.js`;
+  Datenschutz beschreibt genau: Server-Logs/Hosting, keine Tracker/Cookies, Schriften lokal, Twitch-Chat + Chat-Liga (Art. 6 1 f), Bewerbungen (Einwilligung), Rechte).
+  **Die Regie (frühere Startseite) liegt jetzt unter `/studio`** (`public/studio.html`, früher `index.html`; `/index.html` führt auch dorthin); alle „Regie“-Links in
+  Admin, Quiz-Moderator, Spy-Live-Steuerung und Beichten zeigen auf `/studio`. Admin bleibt `/admin.html`.
+  **Gemeinsam für öffentliche Seiten:** `public/site/site.js` setzt oben eine Navigation (Start · Leaderboard · Spiele · Mitmachen, Logo aus der Show) und unten die
+  Fußzeile (© Jahr, Impressum, Datenschutz, Social-Links) ein und stellt `JackpotSite.get()` bereit; `public/site/site.css` (Bausteine `.pg`, `.pg-card`, `.grad`, `.btn-row`).
+  **Keine Google-Fonts mehr auf öffentlichen Seiten** (Start, Leaderboard, Mitmachen, Spiele, Impressum, Datenschutz) – `home.css` lädt Inter Display 600/700/800 lokal,
+  sonst Systemschrift. (Overlay/Moderator laden weiter Google-Fonts – nicht öffentlich.)
+  **Server-Modul `server-site.js`:** `<DATA_DIR>/site.json` = `{ nextShow (ISO), showTitle, tagline, schedule, links{twitch,tiktok,youtube,instagram,discord}, impressum{name,street,
+  city,country,email,phone,extra}, privacyContact }`; `GET /api/site` öffentlich, `POST /api/site {payload}` mit Login. **Admin → neuer Tab „🌐 Website“** (`#site`,
+  `public/admin/site.js`): Termin (datetime-local, „Termin entfernen“), Wiederkehrend-Text, Showname, Untertitel, Links, Impressum-Felder mit Status „✓ vollständig“.
+  **Deploy (Render, vom Nutzer zu erledigen):** Web-Service auf Starter-Instanz, Disk 1 GB unter `/var/data`, Env `DATA_DIR=/var/data`, `MOD_PASSWORD`, Region Frankfurt;
+  Domain `jackpot-maurisseh.com` in Render unter „Custom Domains“ eintragen und beim Domain-Anbieter die angezeigten DNS-Einträge setzen.
+- ✅ **SPY MASTER: CHAT-VOTING (neu, Chat 3 des Twitch-Plans):** Server-Modul **`server-chatspy.js`** (in server.js: `require`, `chatspy.init(...)` nach chatquiz,
+  `chatspy.onAction(action, state, spyBefore{phase,round})` im `/api/action`-Handler, `chatspy.resetGame()` bei Show laden/neu, Route `/api/chatspy`, SSE-Startereignis `chatspy`).
+  **Karten jetzt 1–6 nummeriert** (links 1–3, rechts 4–6) – im Overlay (`spy-overlay.js`: Rückseite + „#4“) und in der Live-Steuerung (`seduction/moderator.js`, auch „Letzter Tipp“).
+  Der Chat schreibt **`!1` … `!6`** (auch „! 6“; „!7“, „hallo !2“ zählen nicht) = „diese Karte lügt“; nur die **erste Stimme** pro Twitch-ID; Streamer/gesperrte/Test ignoriert.
+  **Fenster:** startet, sobald alle 6 Karten offen sind (Phase `flip` → `play`) + Stream-Verzögerung; endet beim **ersten Buzzer** (`SPY_BUZZ`) bzw. „Runde auflösen“
+  bzw. Knopf „Voting schließen“ + Verzögerung. **Ausgewertet erst bei `roundEnd`** (vorher sieht niemand die Verteilung): richtig = gewählte Karte ist eine der beiden Lügen
+  → **5 Pkt**, die ersten 3 richtigen zusätzlich **+3/+2/+1**. Alle Runden eines Spy-Spiels = EIN Chat-Liga-Ergebnis „Spy Master · Chat“. Neues Chat-Spiel bei `SPY_RESET`,
+  `SPY_START_ROUND` aus der Lobby, Show laden/neu, Knopf. Wird eine Runde neu gestartet, verfallen deren alte Stimmen. Zustand `<DATA_DIR>/twitch/chatspy.json`.
+  **Overlay** (`public/games/chat/chatspy-overlay.js/.css`, `ChatSpyOverlay.mount/attach/render`): Mitte unten über der Facecam `#csPanel` „● CHAT-VOTING · Welche Karte lügt?
+  !1–!6 · 23 Stimmen“ → „Voting geschlossen“ → „9 von 23 richtig“ + Top 3; nach der Auflösung auf **jeder Karte ein Prozent-Balken** (`.cs-pct`, Lügen rot); beim
+  **Endstand** links „💬 Chat-Champions“, rechts „🕵️ Lügen-Detektoren“ (bester Lügen-Detektor, schnellste richtige Stimme, Teilnehmer) – Chat-Box wird dann ausgeblendet.
+  **Live-Steuerung Spy Master:** schwebendes Feld „🗳 Chat-Voting“ unten rechts (`public/games/chat/chatspy-moderator.js`; einklappbar): Status, Verteilung je Karte,
+  „⏹ Voting schließen“, „🚫 Nicht werten“, an/aus, „Neues Chat-Spiel“. **Admin → Twitch-Chat → Chat-Spiele:** Schalter „Spy Master: Chat-Voting“ (`games.spy.enabled`).
+  **API:** `GET /api/chatspy` (Login), `POST /api/chatspy {type: CLOSE|VOID_ROUND {round?, void}|NEW_GAME}`; SSE `chatspy`: `{ on, now, round:{round,phase:'open'|'closed'|'done',
+  count, cutAt, delayMs, dist[6], pct[6], lies[], correct, top[]}, game:{rounds, participants, top5, best, fastest, ended} }`. Quiz-Chat ignoriert „!…“ → keine Überschneidung.
+- ✅ **CHARAKTER-CREATOR (PIXEL) + BEWERBUNG „ICH WILL TEILNEHMER WERDEN“ (neu, Testversion ohne Twitch-Login; Plan `claude/plan-charakter-creator.md`):**
+  **Baukasten** in `public/creator/`: `catalog.js` (UMD – Browser `window.JackpotCatalog` UND Server `require`: Hauttöne 8, Haarfarben 12, Augenfarben 7, Frisuren 12,
+  Augen 6, Brauen 5, Münder 6, Extras 6 (Rouge, Sommersprossen, Bart, Schnurrbart, Pflaster, Narbe), Slots `head|top|bottom|shoes|charm`, **Items** mit
+  `rarity start|common|rare|epic|legendary`, `source start|shop|reward`, `price` (Platzhalter für den Shop), `sanitize(ch, owned, unlockAll)`, `randomCharacter()`),
+  `render.js` (`JackpotRender`: Raster 64×64, Figur 48×64 bei x 8, alles pixelweise in einen Puffer, danach **automatische dunkle Kontur** um die Silhouette;
+  Reihenfolge Haare hinten → Körper → Hose → Schuhe → Oberteil → Kette → Gesicht → Brille → Haare vorn → Kopfbedeckung → Katze → Kontur → Aura;
+  `draw(canvas, ch)`, `drawCrop(canvas, ch, CROPS.head|body|feet|full)`, `toDataURL(ch, 8)` = PNG 512×512 transparent), `creator-ui.js` (`JackpotCreator.mount(el,
+  { character, owned, unlockAll, onChange })` → `get()`, `set()`, `png()`; Tabs Gesicht/Haare/Outfit, Vorschaubild je Option = aktuelle Figur mit dieser Änderung,
+  🎲 Zufall, Nummer 001–999), `creator.css` (alles unter `.jc`). **Start-Outfit für alle:** grüne Trainingsjacke mit weißen Streifen + **Spielernummer**, Trainingshose,
+  weiße Slipper. **Gesperrt (🔒 „bald im Shop“ / „nur als Gewinn“):** Cap, Beanie, Stirnband, Fedora, Kopfhörer, Jackpot-Krone; T-Shirt, Hoodie, Lederjacke, Anzug,
+  Jackpot-Shirt; Jeans, Shorts, Cargo, Rock; Sneaker, Boots, Goldene Sneaker; Sonnenbrille, Brille, Goldkette, Katze, Gewinner-Aura. Admin-Schalter „alle Items
+  freischalten (Test)“ (`roster.creator.unlockAll`, öffentlich `GET /api/creator`). Profile haben `character` + `inventory` (gekaufte/gewonnene Item-IDs, Start-Items
+  nie drin) – der Server prüft jeden Charakter mit `CATALOG.sanitize` (gesperrte Items fallen auf das Start-Outfit zurück).
+  **Öffentliche Seite `/mitmachen`** (`public/mitmachen.html` + `public/mitmachen/mitmachen.js/.css`, Server leitet `/mitmachen` um): Schritt 1 Charakter
+  (Entwurf im Browser gemerkt), 2 Bewerbung (Twitch-Name Pflicht, Discord, „Warum?“ 10–600 Zeichen, Zustimmung, unsichtbares Honeypot-Feld), 3 Fertig mit Animation.
+  `POST /api/apply` (Größenlimit 700 KB, max. 5 pro IP/Stunde, max. 300 offene, gleiche Person ersetzt ihre offene Bewerbung) → `roster.applications[{ id, ts, twitch,
+  twitchLogin, discord, text, character, status:new|accepted|rejected, playerId }]`, Bild in `<DATA_DIR>/roster/applications/<id>.png` (nur mit Login: `/media/app/<id>?t=`).
+  **Admin → Spieler & Seasons:** Karte „📝 Bewerbungen“ ganz oben (Bild, Twitch-Link, Discord, Text; **Annehmen** → Profil mit Twitch-Name, Charakter, Avatar-PNG,
+  ggf. Twitch-ID aus der Chatter-Liste – gibt es schon ein Profil mit dem Twitch-Namen, wird es aktualisiert; Ablehnen / wieder öffnen / Löschen; „auch erledigte“;
+  Link kopieren). Jedes Profil: **„🎨 Charakter“** öffnet den Baukasten im Dialog (Admin darf alle Items), „Als Avatar speichern“ → `PLAYER_CHARACTER {id, character, png}`
+  (Avatar + Show-Spieler werden aktualisiert). Export/Import der Datenbank enthält Bewerbungen inkl. Bild. Leaderboard hat den Link „🎮 Kandidat werden“.
+  Neue Roster-Aktionen: `PLAYER_CHARACTER`, `CREATOR_SETTINGS {unlockAll}`, `APP_ACCEPT {id}`, `APP_REJECT {id, undo?}`, `APP_DELETE {id}`.
+  **Später:** Shop/Punkte-Währung + `inventory` füllen (Items als Gewinn), Twitch-Login statt Namenseingabe (Chat 5), Avatar-Ausschnitt (Brustbild) für kleine Anzeigen.
+- ✅ **CHAT-BOX: EIGENE OBS-QUELLE, „GANZ UNTEN“, KASTEN-STIL (neu, kleine Ergänzung zu Chat 1):** **`/chat.html`** = nur der Twitch-Chat als eigene Browserquelle
+  (durchsichtig, füllt die Quelle, neueste Nachricht unten), Optionen per Adresse `?style=box|bubbles&size=s|m|l&max=3–30&fade=<s>` (fehlende Werte = Admin-Einstellung);
+  im Admin (Tab Twitch-Chat, Karte „Chat als eigene OBS-Quelle“) zusammenklicken + „Adresse kopieren“ (Auswahl nur im Browser gemerkt, `localStorage.jackpotObsChat`).
+  `ChatOverlay.mount(el, { standalone:true, style, size, max, fadeSec })`. Im Haupt-Overlay neue Ecken **`blb`/`brb` = ganz unten links/rechts** (24 px vom Rand,
+  deckt bei 3–4 Spielern den äußeren Avatar teilweise ab; `bl`/`br` bleiben „über den Avataren“) und neue Einstellung **`overlay.style: 'bubbles'|'box'`**
+  (Kasten = ein gemeinsamer Glas-Kasten mit Trennlinien, Klasse `cb-box`). Mini-Bühne im Admin hat jetzt 6 Ecken.
+- ✅ **QUIZ: ANTWORTEN IM CHAT (neu, Chat 2 des Twitch-Plans):** Server-Modul **`server-chatquiz.js`** (in server.js: `require`, `chatquiz.init(DATA_DIR, { twitch, roster, getState, broadcast })`
+  nach `twitch.init`, `chatquiz.onAction(action, state, winnerBefore)` im `/api/action`-Handler, `chatquiz.resetGame()` bei Show laden/neu, Route `/api/chatquiz`,
+  SSE-Startereignis `chatquiz`). **Ablauf:** `OPEN_QUESTION` um T startet eine Runde (nur wenn „Quiz: Antworten im Chat“ an ist und die Frage eine Antwort hat).
+  Gezählt wird von **T + Stream-Verzögerung** (`delaySec`, Standard 3 s) bis **+ Fenster** (`games.quiz.windowSec`, Standard 15 s); Aufdecken (`TOGGLE_ANSWER`) oder
+  Schließen um C beendet das Fenster bei C + Verzögerung. Pro Twitch-ID zählt nur die **erste** Nachricht im Fenster; ignoriert: `!befehle`, der Streamer (Badge
+  broadcaster), gesperrte Chatter, Testnachrichten, Nachrichten vor dem Ankommen der Frage. **Antwortprüfung** tolerant: Groß/Klein, Umlaute (ä = ae = a), ß, Akzente,
+  Satzzeichen, Leerzeichen („Spider-Man“ = „spiderman“), führende Artikel (der/die/das/ein/the …), Tippfehler (Damerau-Levenshtein: ≤3 Zeichen 0, ≤5 → 1, ≤10 → 2,
+  sonst 3; reine Zahlen exakt), mehrere Lösungen mit `/`, Klammerzusätze optional („Paris (Frankreich)“ → „Paris“). **Punkte:** 1. richtige 10, 2. 7, 3. 5, weitere 3, falsch 0.
+  **Wertung:** alle Runden eines Quiz-Spiels = EIN Chat-Liga-Ergebnis „Quiz · Chat“ (`roster.upsertChatResult`, nach jeder Runde aktualisiert, Teilnehmer mit 0 Pkt zählen
+  als Spiel). Neues Chat-Spiel: „Alle Bretter zurücksetzen“, `FULL_RESET`/`IMPORT_STATE`, Show laden/neu, Knopf „neues Chat-Spiel“ im Moderator, oder automatisch bei der
+  ersten Frage nach einer Gewinner-Animation. Spielstand (`history[{qId,label,void,res[]}]`) in `<DATA_DIR>/twitch/chatquiz.json` (übersteht Neustarts; eine gerade
+  laufende Runde nicht). Bereits gewertete Fragen starten beim erneuten Öffnen kein neues Fenster.
+  **Overlay** (`public/games/chat/chatquiz-overlay.js/.css`, `ChatQuizOverlay.mount/attach/render`): oben rechts `#cqPanel` „💬 Chat · noch 12 s“ + Balken (letzte 5 s rot)
+  + „17 Antworten“ – der Countdown läuft im Overlay ab T (Overlay kommt ja genauso verzögert beim Zuschauer an), danach „⏳ Auswertung …“, dann **Top 3 mit Zeit + Punkten**
+  („+ N weitere richtig“). Brett-Name oben rechts wird solange ausgeblendet, Chat-Box „oben rechts“ rutscht nach unten. **Spielende** (Gewinner-Animation): `#cqEnd`
+  links unten „💬 Chat-Champions“ (Top 5) + rechts unten „📊 Chat-Rekorde“ (schnellste Antwort, meiste richtige, Teilnehmer) – neben der Facecam.
+  **Moderator** (`public/games/chat/chatquiz-moderator.js/.css`, `ChatQuizMod`): Zeile über dem Brett (Chat-Quiz an/aus, Chat verbunden?, Zuschauer/Runden,
+  „neues Chat-Spiel“); bei offener Frage Bereich mit Countdown (inkl. „Zuschauer sehen die Frage in x s“), danach **alle Antworten mit Text, Zeit, ✔/✘, Punkten**
+  + gewertete Lösungen; Knöpfe „⏹ Fenster jetzt schließen“, „↻ Neu starten“, „🚫 Nicht werten“/„Wieder werten“. **Admin → Twitch-Chat → Karte „Chat-Spiele“:**
+  Quiz an/aus, Antwortfenster (5–120 s), Stream-Verzögerung (0–30 s, 0,5er Schritte). Config in `twitch.json`: `delaySec`, `games.quiz { enabled, windowSec }`.
+  **API:** `GET /api/chatquiz` (Login, mit Antworttexten), `POST /api/chatquiz {type: RESTART|STOP|VOID_ROUND {qId?, void}|NEW_GAME}`; SSE `chatquiz` (öffentlich, ohne Texte):
+  `{ on, now, round:{id,qId,phase:'open'|'done'|'off',openedAt,windowMs,delayMs,cutAt,count,correct,top[],void}, game:{rounds,participants,top5,fastest,mostCorrect,ended} }`.
+  **FAIRNESS (wichtig, neu):** Der **öffentliche** State (`/api/state` ohne Login, SSE ohne Token – also Overlay in OBS) enthält **keine Fragen/Antworten ungeöffneter
+  Fragen** mehr (`publicJeopardy()` in server.js: nur die offene Frage, deren Antwort erst bei `showAnswer`, `mediaName` nie). `/media/q/<id>` liefert Bild/Sound öffentlich
+  nur für die gerade offene Frage, sonst Login (Header oder `?t=<token>`). Moderator-Seiten bekommen alles: `connectLiveState` in client.js schickt den Token mit
+  (`/api/state` Header, `/api/events?t=<token>` → `res._mod`), `questionImageUrl()` hängt `&t=<token>` an. `broadcastState()` schickt je Client die passende Fassung.
+  **Getestet** (Mini-IRC + Browser): zu frühe Antworten ignoriert, zweite Antwort/Befehle/Streamer ignoriert, Tippfehler/Alternativen, 10/7/5/3, frühes Aufdecken,
+  Nicht werten, Chat-Liga-Buchung, Neustart, öffentlicher State ohne Lösungen (403 auf ungeöffnete Medien), Overlay/Moderator/Admin ohne JS-Fehler.
 - ✅ **TWITCH-CHAT-ANBINDUNG + CHAT-LIGA + CHAT IM OVERLAY (neu, Chat 1 des Twitch-Plans):**
   **Server-Modul `server-twitch.js`** liest den Chat **anonym** (kein Login, kein API-Key, keine Abhängigkeit): Node-`tls` → `irc.chat.twitch.tv:6697`,
   Nick `justinfan<Zahl>`, `CAP REQ :twitch.tv/tags twitch.tv/commands`, `JOIN #kanal`; „verbunden“ erst nach `ROOMSTATE`. **Auto-Reconnect** mit Backoff
@@ -238,9 +327,8 @@ davor: Spieler-Datenbank + Season-Leaderboard, Sound-Fragen im Quiz, Admin-Seite
 - ⬜ Soundboard-UI, Mehrfach-Show-UI, restliche Spiele, Tastatur-Shortcuts
 
 **Nächster konkreter Schritt (Vorschlag):**
-→ **Chat 2 des Twitch-Plans: Quiz – Antworten im Chat** (Antwortfenster 15 s + Stream-Verzögerung 3 s, tolerante Antwortprüfung, Punkte 10/7/5/3,
-Top 3 im Overlay oben rechts, Spielende-Stats). Andocken: `twitch.subscribe(fn)` (Nachrichten) + `roster.addChatResult(...)` (Punkte buchen), siehe Punkt
-„Twitch-Chat-Anbindung“ oben. Die Chat-Box sitzt dann besser oben links/unten links (oben rechts kommt die Top 3). Danach Chat 3 (Spy-Master-Voting).
+→ **Chat 5 des Twitch-Plans: Twitch-Login & Zuschauer-Accounts** (braucht die fertige Domain + eine App auf dev.twitch.tv mit Redirect
+`https://jackpot-maurisseh.com/auth/twitch/callback`, Client-ID/Secret als Env-Variablen). Danach: Item-Shop mit Punkten.
 Weiter offen (eigene Chats): **Admin-Seite Teil 2: Tab „Spiele anlegen“** (oder, falls gewünscht: Quiz-Arena-Avatar-Baukasten an die Spieler-Datenbank anbinden) (Plan siehe Punkt „Admin-Seite, Teil 1“ oben). Danach: Beichten in den Overlay-Umschalter,
 9:16-Variante von Spy Master, Quiz-Arena-Anbindung, Emoji-Rätsel-Oberfläche.
 
@@ -326,7 +414,10 @@ jeopardy-stream/
 ├── server.js                  ← Der komplette Server: State, Reducer, HTTP-API
 ├── server-roster.js           ← Spieler-Datenbank, Seasons, Leaderboard, Chatter + Chat-Liga
 ├── server-twitch.js           ← Twitch-Chat anonym (IRC/TLS), Chat-Box-Einstellungen, /api/twitch
-├── server-home.js             ← Startseite/Regie, Spielauswahl im Overlay
+├── server-chatquiz.js         ← Quiz: Antworten im Chat (Fenster, Antwortprüfung, Punkte, /api/chatquiz)
+├── server-chatspy.js          ← Spy Master: Chat-Voting !1–!6 (/api/chatspy)
+├── server-home.js             ← Regie (/studio), Spielauswahl im Overlay
+├── server-site.js             ← öffentliche Website: nächste Show, Links, Impressum (/api/site)
 ├── README.md                  ← Kurzanleitung für Endnutzer (Start, OBS-Setup)
 ├── DOKUMENTATION.md            ← Dieses Dokument
 │
@@ -335,7 +426,7 @@ jeopardy-stream/
 │   ├── shows/                   abgelegte, benannte Shows (Mehrfach-Speicherstände)
 │   │   └── <slug>-<timestamp>.json
 │   ├── roster/                  Spieler-Datenbank (roster.json: Profile, Chatter, Seasons, Ergebnisse) + avatars/
-│   └── twitch/twitch.json       Twitch-Kanal + Einstellungen der Chat-Box im Overlay
+│   └── twitch/                  twitch.json (Kanal, Chat-Box, Chat-Spiele) + chatquiz.json (laufendes Chat-Quiz-Spiel)
 │
 └── public/                     ← Alles, was der Browser lädt
     ├── moderator.html            Moderator-Dashboard (Login + Steuerung)

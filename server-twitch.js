@@ -7,7 +7,8 @@
 //
 // Einstellungen liegen in einer eigenen Datei <DATA_DIR>/twitch/twitch.json (nicht im Show-State → „Neue Show“
 // oder Backup-Import ändern daran nichts):
-//   { channel, enabled, overlay: { show, corner:'tl'|'tr'|'bl'|'br', max, fadeSec, size:'s'|'m'|'l' } }
+//   { channel, enabled, overlay: { show, corner:'tl'|'tr'|'bl'|'br'|'blb'|'brb', style:'bubbles'|'box', max, fadeSec, size:'s'|'m'|'l' } }
+//   (bl/br = unten über den Avataren, blb/brb = ganz unten in der Ecke)
 //
 // Weitergabe:
 //   - ins Overlay per SSE: Event „twitch“ (Einstellungen + Status) und „chat“ ({ op:'add', msg } | { op:'del', ids } | { op:'clear', userId? })
@@ -27,7 +28,8 @@ const USE_TLS = process.env.TWITCH_IRC_TLS !== '0';
 const RECENT_MAX = 50;          // so viele Nachrichten merkt sich der Server (für frisch geladene Overlays)
 const PING_EVERY = 120 * 1000;  // eigener PING, um tote Verbindungen zu erkennen
 const PONG_WAIT = 20 * 1000;
-const CORNERS = ['tl', 'tr', 'bl', 'br'];
+const CORNERS = ['tl', 'tr', 'bl', 'br', 'blb', 'brb'];
+const STYLES = ['bubbles', 'box'];
 const SIZES = ['s', 'm', 'l'];
 
 let FILE = '';
@@ -46,12 +48,19 @@ function cleanChannel(v) {
   return /^[a-z0-9_]{2,25}$/.test(s) ? s : '';
 }
 function defaults() {
-  return { channel: cleanChannel(process.env.TWITCH_CHANNEL), enabled: true, overlay: { show: true, corner: 'tl', max: 8, fadeSec: 0, size: 'm' } };
+  return {
+    channel: cleanChannel(process.env.TWITCH_CHANNEL), enabled: true,
+    overlay: { show: true, corner: 'tl', style: 'bubbles', max: 8, fadeSec: 0, size: 'm' },
+    delaySec: 3,                                // Stream-Verzögerung: so lange, bis eine Frage beim Zuschauer ankommt
+    games: { quiz: { enabled: true, windowSec: 15 }, spy: { enabled: true } } // Chat-Interaktion je Spiel
+  };
 }
 function normalize(c) {
   const d = defaults();
   c = c && typeof c === 'object' ? c : {};
   const o = c.overlay && typeof c.overlay === 'object' ? c.overlay : {};
+  const gq = c.games && c.games.quiz && typeof c.games.quiz === 'object' ? c.games.quiz : {};
+  const gs = c.games && c.games.spy && typeof c.games.spy === 'object' ? c.games.spy : {};
   const int = (v, min, max, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
   return {
     channel: c.channel !== undefined ? cleanChannel(c.channel) : d.channel,
@@ -59,9 +68,15 @@ function normalize(c) {
     overlay: {
       show: o.show !== undefined ? !!o.show : d.overlay.show,
       corner: CORNERS.includes(o.corner) ? o.corner : d.overlay.corner,
+      style: STYLES.includes(o.style) ? o.style : d.overlay.style,
       max: int(o.max, 3, 12, d.overlay.max),
       fadeSec: int(o.fadeSec, 0, 600, d.overlay.fadeSec),
       size: SIZES.includes(o.size) ? o.size : d.overlay.size
+    },
+    delaySec: c.delaySec !== undefined ? Math.max(0, Math.min(30, Math.round(Number(c.delaySec) * 2) / 2 || 0)) : d.delaySec,
+    games: {
+      quiz: { enabled: gq.enabled !== undefined ? !!gq.enabled : d.games.quiz.enabled, windowSec: int(gq.windowSec, 5, 120, d.games.quiz.windowSec) },
+      spy: { enabled: gs.enabled !== undefined ? !!gs.enabled : d.games.spy.enabled }
     }
   };
 }
@@ -284,7 +299,10 @@ function apply(type, p) {
     case 'CONFIG': {
       const before = JSON.stringify([cfg.channel, cfg.enabled]);
       if (p.channel !== undefined && String(p.channel).trim() && !cleanChannel(p.channel)) return { ok: false, error: 'Ungültiger Kanalname (nur Buchstaben, Zahlen, _)' };
-      cfg = normalize({ ...cfg, ...p, overlay: { ...cfg.overlay, ...(p.overlay || {}) } });
+      const games = { ...cfg.games };
+      if (p.games && p.games.quiz) games.quiz = { ...cfg.games.quiz, ...p.games.quiz };
+      if (p.games && p.games.spy) games.spy = { ...cfg.games.spy, ...p.games.spy };
+      cfg = normalize({ ...cfg, ...p, overlay: { ...cfg.overlay, ...(p.overlay || {}) }, games });
       saveCfg();
       if (JSON.stringify([cfg.channel, cfg.enabled]) !== before) { recent.length = 0; hooks.broadcast('chat', { op: 'clear' }); retry = 0; connect(); }
       pushInfo();
@@ -329,4 +347,7 @@ function handleRequest(req, res, ctx) {
   return true;
 }
 
-module.exports = { init, stop, subscribe, handleRequest, publicInfo, hideUser, cleanChannel, _parseLine: parseLine, _splitEmotes: splitEmotes };
+function getConfig() { return cfg; }
+function isConnected() { return status.state === 'connected'; }
+
+module.exports = { getConfig, isConnected, init, stop, subscribe, handleRequest, publicInfo, hideUser, cleanChannel, _parseLine: parseLine, _splitEmotes: splitEmotes };

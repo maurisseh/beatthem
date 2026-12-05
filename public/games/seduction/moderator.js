@@ -13,7 +13,7 @@ window.onPub = (pub) => {
     <button class="${g === 'jeopardy' ? 'on' : ''}" onclick="act('SET_ACTIVE_GAME',{game:'jeopardy'})">Quizbrett</button>
     <button class="${g === 'spy' ? 'on' : ''}" onclick="act('SET_ACTIVE_GAME',{game:'spy'})">Spy Master</button>
     <button class="${g === 'lobby' ? 'on' : ''}" onclick="act('SHOW_LOBBY',{})" title="Overlay zeigt wieder die 3 Spiele">🎰 Spielauswahl</button></div>
-    <a href="/" style="margin-left:8px;color:#fff;font-weight:700;font-size:13px">Regie ↗</a>`;
+    <a href="/studio" style="margin-left:8px;color:#fff;font-weight:700;font-size:13px">Regie ↗</a>`;
 };
 
 function cardsOf(g, side) {
@@ -87,7 +87,7 @@ function renderControls(g) {
   }
   if (g.last && g.phase !== 'lobby') {
     const L = g.last;
-    h += `<p class="sub" style="margin:10px 0 0">Letzter Tipp: <b>${esc(nameOf(g, L.guesser))}</b> → Karte ${L.index + 1} von ${esc(nameOf(g, L.cardSide))}: <b style="color:${L.correct ? '#2ee06d' : '#ff6b6b'}">${L.correct ? 'richtig (+' + L.points + ')' : 'falsch' + (L.points < 0 ? ' (' + L.points + ')' : '')}</b></p>`;
+    h += `<p class="sub" style="margin:10px 0 0">Letzter Tipp: <b>${esc(nameOf(g, L.guesser))}</b> → Karte ${L.cardSide === 'left' ? L.index + 1 : L.index + 4} von ${esc(nameOf(g, L.cardSide))}: <b style="color:${L.correct ? '#2ee06d' : '#ff6b6b'}">${L.correct ? 'richtig (+' + L.points + ')' : 'falsch' + (L.points < 0 ? ' (' + L.points + ')' : '')}</b></p>`;
   }
   $('controls').innerHTML = h;
 }
@@ -109,7 +109,7 @@ function renderSides(g) {
       const canGuess = guessing && !v;
       const click = canFlip ? `act('SPY_FLIP',{side:'${side}',index:${i}})` : canGuess ? `act('SPY_GUESS',{index:${i}})` : '';
       return `<div class="mc ${flipped ? '' : 'down'} ${v ? 'v-' + v : ''} ${click ? 'clickable' : ''} ${canGuess ? 'guess' : ''}" ${click ? `onclick="${click}"` : ''}>
-        <div class="in">${flipped ? `<div class="t">WAHRHEIT #${i + 1}</div><div>${esc(c.text)}</div>` : `<div class="t">WAHRHEIT</div><div class="big">${i + 1}</div><div style="font-size:11px;font-weight:600;opacity:.75;margin-top:4px">${esc(c.text.slice(0, 60))}</div>`}</div>
+        <div class="in">${flipped ? `<div class="t">WAHRHEIT #${side === 'left' ? i + 1 : i + 4}</div><div>${esc(c.text)}</div>` : `<div class="t">WAHRHEIT</div><div class="big">${side === 'left' ? i + 1 : i + 4}</div><div style="font-size:11px;font-weight:600;opacity:.75;margin-top:4px">${esc(c.text.slice(0, 60))}</div>`}</div>
         ${v ? `<div class="stamp ${v === 'truth' ? 't' : 'l'}">${v === 'truth' ? 'WAHR' : 'LÜGE'}</div>` : ''}
         <div class="secret ${c.lie ? 'lie' : 'truth'}">${c.lie ? '🔴 LÜGE' : '✔ wahr'}</div></div>`;
     }).join('');

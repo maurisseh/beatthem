@@ -1,0 +1,47 @@
+/* Jackpot — /mitmachen. Baut auf /home/home.css (Hintergrund, .glass-btn) und /creator/creator.css auf. */
+.mm-body { min-height: 100vh; }
+.mm { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: clamp(20px, 4vh, 44px) clamp(14px, 3vw, 28px) 40px; display: flex; flex-direction: column; gap: 22px; }
+.mm-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.mm-logo { max-height: clamp(56px, 9vh, 100px); max-width: min(70vw, 380px); object-fit: contain; filter: drop-shadow(0 10px 30px rgba(0,0,0,.45)); }
+.mm-title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(40px, 7vw, 72px); letter-spacing: -.04em; line-height: 1;
+  background: linear-gradient(180deg, #fff 30%, rgba(255,255,255,.62)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mm-kicker { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(18px, 2.6vw, 26px);
+  background: linear-gradient(90deg, var(--brand), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mm-steps { list-style: none; margin: 8px 0 0; padding: 4px; display: flex; gap: 4px; border-radius: 18px; background: rgba(0,0,0,.3); }
+.mm-steps li { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 14px; font-weight: 700; font-size: 14px; color: rgba(235,238,255,.6); }
+.mm-steps li b { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.14); font-size: 12px; }
+.mm-steps li.is-on { color: #fff; background: linear-gradient(160deg, rgba(var(--brand-rgb, 109,91,255), .85), rgba(var(--accent-rgb, 255,77,141), .7)); }
+.mm-steps li.is-done b { background: #34c759; }
+.mm-intro { margin: 0 auto 4px; max-width: 720px; text-align: center; font-size: 15px; line-height: 1.5; color: rgba(235,238,255,.8); }
+.mm-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; }
+.mm-nav.center { justify-content: center; }
+.mm-nav .glass-btn { padding: 12px 22px; font-size: 15px; text-decoration: none; }
+
+.mm-form { display: grid; grid-template-columns: 260px 1fr; gap: 22px; align-items: start; padding: 20px; border-radius: 28px;
+  background: linear-gradient(160deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.1); }
+.mm-mini { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.mm-mini canvas { width: 100%; max-width: 256px; image-rendering: pixelated; border-radius: 24px;
+  background: radial-gradient(circle at 50% 40%, rgba(var(--accent-rgb, 255,77,141), .3), transparent 60%), linear-gradient(170deg, rgba(var(--brand-rgb, 109,91,255), .5), rgba(12,10,30,.9)); }
+.mm-link { border: 0; background: none; color: rgba(235,238,255,.8); text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; }
+.mm-fields { display: flex; flex-direction: column; gap: 14px; }
+.mm-fields label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 14px; position: relative; }
+.mm-fields label em { color: var(--accent); font-style: normal; }
+.mm-fields label small { font-weight: 500; color: rgba(235,238,255,.6); }
+.mm-fields input:not([type=checkbox]), .mm-fields textarea { font: inherit; font-weight: 500; font-size: 15px; color: #fff; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07); resize: vertical; }
+.mm-fields input:focus, .mm-fields textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mm-count { position: absolute; right: 10px; bottom: 8px; font-size: 11px; font-weight: 600; color: rgba(235,238,255,.45); }
+.mm-check { flex-direction: row !important; align-items: flex-start; gap: 10px !important; font-weight: 500 !important; font-size: 13px !important; color: rgba(235,238,255,.8); cursor: pointer; }
+.mm-check input { margin-top: 3px; accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
+.mm-hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.mm-err { margin: 0; padding: 10px 14px; border-radius: 12px; background: rgba(255,59,92,.2); box-shadow: inset 0 0 0 1px rgba(255,59,92,.5); font-size: 14px; }
+
+.mm-done { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 20px; border-radius: 30px;
+  background: linear-gradient(160deg, rgba(255,255,255,.1), rgba(255,255,255,.03)); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.1); }
+.mm-done canvas { width: 260px; height: 260px; image-rendering: pixelated; animation: mm-jump 1.2s cubic-bezier(.2,1.4,.4,1) both; }
+.mm-done h2 { margin: 0; font-family: var(--font-display); font-size: 32px; letter-spacing: -.03em; }
+.mm-done p { margin: 0; max-width: 560px; line-height: 1.55; color: rgba(235,238,255,.85); }
+@keyframes mm-jump { 0% { transform: translateY(40px) scale(.8); opacity: 0; } 60% { transform: translateY(-10px); opacity: 1; } 100% { transform: none; } }
+.mm-foot { text-align: center; font-size: 12px; color: rgba(235,238,255,.5); }
+
+@media (max-width: 760px) { .mm-form { grid-template-columns: 1fr; } .mm-mini canvas { max-width: 180px; } .mm-steps li { padding: 6px 10px; font-size: 12px; } }

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jackpot — Spiele</title>
+  <link rel="stylesheet" href="/home/home.css">
+  <link rel="stylesheet" href="/site/site.css">
+  <style>
+    .sp-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+    .sp-card { display: flex; flex-direction: column; gap: 10px; }
+    .sp-img { aspect-ratio: 16 / 9; border-radius: 20px; background: linear-gradient(160deg, rgba(var(--brand-rgb,109,91,255),.6), rgba(var(--accent-rgb,255,77,141),.35)); background-size: cover; background-position: center;
+      display: grid; place-items: center; font-size: 64px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }
+    .sp-card ul { margin: 0; padding-left: 20px; }
+    .sp-tag { align-self: flex-start; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; background: rgba(145,70,255,.35); }
+  </style>
+</head>
+<body class="home-body">
+  <div class="home-bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span></div>
+  <main class="pg">
+    <header><h1>Die <span class="grad">Spiele</span></h1><p class="muted">Was in der Show gespielt wird – und wie du als Zuschauer im Chat mitmachst.</p></header>
+    <section class="sp-list">
+      <article class="pg-card sp-card">
+        <div class="sp-img" data-tile="quiz">🎯</div>
+        <h2>Quiz</h2><span class="sp-tag">💬 Chat spielt mit</span>
+        <p>Das große Quizbrett: Kategorien, Punktwerte, Bild- und Sound-Fragen. Die Kandidaten antworten nacheinander, wer falsch liegt, verliert Punkte.</p>
+        <ul><li>Schreib die Antwort in den Chat, sobald die Frage im Stream erscheint.</li><li>Die schnellsten Richtigen: <b>10 / 7 / 5</b> Punkte, jede weitere richtige 3.</li>
+          <li>Nur deine <b>erste</b> Nachricht zählt. Kleine Tippfehler sind egal.</li></ul>
+      </article>
+      <article class="pg-card sp-card">
+        <div class="sp-img" data-tile="spy">🕵️</div>
+        <h2>Spy Master</h2><span class="sp-tag">💬 Chat stimmt ab</span>
+        <p>Zwei Kandidaten, je drei Aussagen – zwei Wahrheiten, eine Lüge. Mit Fragen und Buzzer jagen sie die Lüge des Gegners.</p>
+        <ul><li>Die Karten sind 1–6 nummeriert. Tippe <b>!1</b> bis <b>!6</b>: Welche Karte lügt?</li><li>Abgestimmt wird, bis der erste Kandidat buzzert.</li>
+          <li>Richtig = <b>5</b> Punkte, die ersten drei Richtigen +3 / +2 / +1.</li></ul>
+      </article>
+      <article class="pg-card sp-card">
+        <div class="sp-img" data-tile="beichten">🤫</div>
+        <h2>Beichten</h2>
+        <p>Anonyme Beichten werden aufgedeckt – und gemeinsam bewertet. Echt oder ausgedacht?</p>
+      </article>
+    </section>
+    <section class="pg-card"><h2>Punkte & Seasons</h2>
+      <p>Kandidaten und Chat haben getrennte Ranglisten. Am Ende einer Season wird abgerechnet – danach geht es von vorn los. Alles live auf dem <a href="/leaderboard" style="color:#fff">Leaderboard</a>.</p>
+      <div class="btn-row"><a class="glass-btn primary" href="/mitmachen">🎮 Selbst Kandidat werden</a></div>
+    </section>
+  </main>
+  <script src="/site/site.js"></script>
+  <script>
+    // Kachelbilder der Startseite/Regie (falls hochgeladen) als Titelbild
+    fetch('/api/state', { cache: 'no-store' }).then(r => r.json()).then(s => {
+      const tiles = (s.home && s.home.tiles) || [];
+      document.querySelectorAll('[data-tile]').forEach(el => {
+        const t = tiles.find(x => x.id === el.dataset.tile);
+        if (t && t.imageVer) { el.style.backgroundImage = `url(/media/home/${t.id}?v=${t.imageVer})`; el.textContent = ''; }
+      });
+    }).catch(() => {});
+  </script>
+</body>
+</html>

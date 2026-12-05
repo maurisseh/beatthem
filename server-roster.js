@@ -19,10 +19,11 @@
 // Chat-Punkte werden von den Spielen über addChatResult() gebucht (Quiz/Spy ab Chat 2/3), Bonus über CHAT_POINTS.
 
 const fs = require('fs');
+const CATALOG = require('./public/creator/catalog.js'); // Charakter-Baukasten: Items/Formen (gleiche Datei wie im Browser)
 const path = require('path');
 const crypto = require('crypto');
 
-let DIR = '', FILE = '', AVATAR_DIR = '', persistent = false;
+let DIR = '', FILE = '', AVATAR_DIR = '', APP_DIR = '', persistent = false;
 let db = null;
 
 const MAX_AVATAR_CHARS = 3 * 1024 * 1024; // ~2 MB Bild als dataURL
@@ -57,6 +58,7 @@ const GAMES = {
 const uid = () => crypto.randomUUID();
 const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 const isColor = v => /^#[0-9a-f]{6}$/i.test(v || '');
+const cleanInventory = v => (Array.isArray(v) ? [...new Set(v.filter(id => CATALOG.ITEM[id] && CATALOG.ITEM[id].source !== 'start'))] : []);
 const isTwitchId = v => /^\d{1,20}$/.test(String(v == null ? '' : v));
 // „@Name“, „twitch.tv/name“ oder „Name“ → „name“ (Twitch-Logins: a–z, 0–9, _)
 function cleanLogin(v) {
@@ -76,6 +78,8 @@ function defaultDb() {
     currentSeasonId: 's0',
     players: [],  // { id, name, color, avatarExt, avatarVer, createdAt, archived, twitchId, twitchLogin }
     chatters: [], // { id (Twitch-User-ID), login, name, color, firstSeen, lastSeen, msgs, banned, bot }
+    applications: [], // Bewerbungen von /mitmachen: { id, ts, twitch, twitchLogin, discord, text, character, status:'new'|'accepted'|'rejected', playerId? }
+    creator: { unlockAll: false }, // Testmodus: alle Items im Baukasten frei
     results: [],  // { id, ts, seasonId, game, label, showName, league?, entries:[{ rosterId | twitchId, name, points, place }], void }
     active: {}    // gameId -> resultId des laufenden/zuletzt beendeten Spiels (für Korrekturen)
   };
@@ -90,6 +94,8 @@ function normalize(d) {
     currentSeasonId: d.currentSeasonId,
     players: Array.isArray(d.players) ? d.players : [],
     chatters: Array.isArray(d.chatters) ? d.chatters : [],
+    applications: Array.isArray(d.applications) ? d.applications : [],
+    creator: { unlockAll: !!(d.creator && d.creator.unlockAll) },
     results: Array.isArray(d.results) ? d.results : [],
     active: d.active && typeof d.active === 'object' ? d.active : {}
   };
@@ -99,7 +105,14 @@ function normalize(d) {
     id: String(p.id), name: str(p.name, 40) || 'Spieler', color: isColor(p.color) ? p.color : '#95a5a6',
     avatarExt: EXT_MIME[p.avatarExt] ? p.avatarExt : '', avatarVer: Number(p.avatarVer) || 0,
     createdAt: Number(p.createdAt) || Date.now(), archived: !!p.archived,
-    twitchId: isTwitchId(p.twitchId) ? String(p.twitchId) : '', twitchLogin: cleanLogin(p.twitchLogin)
+    twitchId: isTwitchId(p.twitchId) ? String(p.twitchId) : '', twitchLogin: cleanLogin(p.twitchLogin),
+    inventory: cleanInventory(p.inventory),
+    character: p.character && typeof p.character === 'object' ? CATALOG.sanitize(p.character, cleanInventory(p.inventory), !!(d.creator && d.creator.unlockAll)) : null
+  }));
+  out.applications = out.applications.filter(a => a && a.id).map(a => ({
+    id: String(a.id), ts: Number(a.ts) || Date.now(), twitch: str(a.twitch, 25), twitchLogin: cleanLogin(a.twitchLogin || a.twitch), discord: str(a.discord, 40),
+    text: str(a.text, 600), character: CATALOG.sanitize(a.character, [], true), status: ['new', 'accepted', 'rejected'].includes(a.status) ? a.status : 'new',
+    playerId: a.playerId ? String(a.playerId) : '', hasPng: !!a.hasPng
   }));
   const seenTw = new Set(); // eine Twitch-ID gehört höchstens zu einem Profil
   out.players.forEach(p => { if (p.twitchId) { if (seenTw.has(p.twitchId)) { p.twitchId = ''; p.twitchLogin = ''; } else seenTw.add(p.twitchId); } });
@@ -117,8 +130,10 @@ function init(dataDir) {
   DIR = path.join(dataDir, 'roster');
   FILE = path.join(DIR, 'roster.json');
   AVATAR_DIR = path.join(DIR, 'avatars');
+  APP_DIR = path.join(DIR, 'applications');
   persistent = !!process.env.DATA_DIR;
   fs.mkdirSync(AVATAR_DIR, { recursive: true });
+  fs.mkdirSync(APP_DIR, { recursive: true });
   try { db = normalize(JSON.parse(fs.readFileSync(FILE, 'utf8'))); }
   catch (e) { db = defaultDb(); }
   if (!persistent) console.log('⚠️  Spieler-Datenbank ohne DATA_DIR: liegt in ' + DIR + ' (auf Render ohne Disk nach Neustart weg).');
@@ -388,7 +403,10 @@ function adminView(state) {
     players: db.players.map(p => ({ ...p, avatar: avatarUrl(p), inShow: state.players.some(sp => sp.rosterId === p.id) })),
     showPlayers: state.players.map(sp => ({ id: sp.id, name: sp.name, color: sp.color, rosterId: sp.rosterId && playerById(sp.rosterId) ? sp.rosterId : null, hasDataAvatar: /^data:image\//.test(sp.avatar || '') })),
     results: db.results.slice().sort((a, b) => b.ts - a.ts).slice(0, 200).map(r => ({ ...publicResult(r), void: !!r.void, note: r.note || '', active: Object.values(db.active).includes(r.id) })),
-    rows: rankRows(db.currentSeasonId)
+    rows: rankRows(db.currentSeasonId),
+    creator: db.creator,
+    applications: db.applications.slice().sort((a, b) => (a.status === 'new' ? 0 : 1) - (b.status === 'new' ? 0 : 1) || b.ts - a.ts)
+      .map(a => ({ ...a, playerName: a.playerId && playerById(a.playerId) ? playerById(a.playerId).name : '' }))
   };
 }
 
@@ -535,11 +553,55 @@ function apply(state, type, p) {
         pl.avatarExt = ''; pl.avatarVer = 0;
         if (src && src.avatarData) writeAvatar(pl, src.avatarData);
       });
+      db.applications.forEach(a => { try { fs.unlinkSync(path.join(APP_DIR, a.id + '.png')); } catch (e) { /* egal */ } });
+      next.applications.forEach(a => {
+        const src = (d.applications || []).find(x => x && x.id === a.id);
+        const mm = src && /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(src.pngData || '');
+        if (mm) fs.writeFileSync(path.join(APP_DIR, a.id + '.png'), Buffer.from(mm[1], 'base64'));
+      });
       db = next; save();
       let changed = false;
       db.players.forEach(pl => { if (syncShowPlayers(state, pl)) changed = true; });
       return { ok: true, stateChanged: changed };
     }
+    // ---------- Charakter-Baukasten / Bewerbungen ----------
+    case 'PLAYER_CHARACTER': { // Charakter eines Profils speichern (Admin-Baukasten) – PNG wird der Avatar
+      const pl = playerById(p.id);
+      if (!pl) return { ok: false, error: 'Spieler nicht gefunden' };
+      pl.character = CATALOG.sanitize(p.character, pl.inventory, true); // Admin darf alles anziehen
+      if (p.png && !writeAvatar(pl, p.png)) return { ok: false, error: 'Bild ungültig oder zu groß' };
+      save();
+      return { ok: true, stateChanged: syncShowPlayers(state, pl) };
+    }
+    case 'CREATOR_SETTINGS': db.creator.unlockAll = !!p.unlockAll; save(); return { ok: true };
+    case 'APP_ACCEPT': { // Bewerbung annehmen → Profil anlegen (oder vorhandenes mit gleichem Twitch-Namen aktualisieren)
+      const a = db.applications.find(x => x.id === p.id);
+      if (!a) return { ok: false, error: 'Bewerbung nicht gefunden' };
+      let pl = a.twitchLogin ? db.players.find(x => x.twitchLogin === a.twitchLogin) : null;
+      const created = !pl;
+      if (!pl) {
+        const c = a.twitchLogin ? db.chatters.find(x => x.login === a.twitchLogin) : null;
+        pl = { id: uid(), name: a.twitch || a.twitchLogin || 'Kandidat', color: colorFor(a.id), avatarExt: '', avatarVer: 0, createdAt: Date.now(), archived: false,
+          twitchId: c && !playerByTwitch(c.id) ? c.id : '', twitchLogin: a.twitchLogin, inventory: [], character: null };
+        db.players.push(pl);
+      }
+      pl.archived = false;
+      pl.character = CATALOG.sanitize(a.character, pl.inventory, db.creator.unlockAll);
+      const png = readAppPng(a);
+      if (png) writeAvatar(pl, png);
+      a.status = 'accepted'; a.playerId = pl.id;
+      save();
+      return { ok: true, id: pl.id, created, stateChanged: syncShowPlayers(state, pl) };
+    }
+    case 'APP_REJECT': { const a = db.applications.find(x => x.id === p.id); if (!a) return { ok: false, error: 'Bewerbung nicht gefunden' }; a.status = p.undo ? 'new' : 'rejected'; save(); return { ok: true }; }
+    case 'APP_DELETE': {
+      const a = db.applications.find(x => x.id === p.id);
+      if (!a) return { ok: false, error: 'Bewerbung nicht gefunden' };
+      try { fs.unlinkSync(path.join(APP_DIR, a.id + '.png')); } catch (e) { /* schon weg */ }
+      db.applications = db.applications.filter(x => x !== a); save();
+      return { ok: true };
+    }
+
     // ---------- Twitch / Chat-Liga ----------
     case 'PLAYER_TWITCH': { // Profil mit Twitch-Namen verknüpfen ({ login: '' } = lösen)
       const pl = playerById(p.id);
@@ -603,6 +665,48 @@ function apply(state, type, p) {
   }
 }
 
+// ---------- Bewerbungen (öffentlich über /api/apply) ----------
+function readAppPng(a) {
+  try { return 'data:image/png;base64,' + fs.readFileSync(path.join(APP_DIR, a.id + '.png')).toString('base64'); } catch (e) { return ''; }
+}
+const applyHits = new Map(); // IP → Zeitstempel (Spamschutz)
+function submitApplication(body, ip) {
+  body = body || {};
+  if (body.website) return { ok: true }; // Honeypot ausgefüllt → Bot; still „ok“, aber nichts speichern
+  const now = Date.now();
+  const hits = (applyHits.get(ip) || []).filter(t => now - t < 3600e3);
+  if (hits.length >= 5) return { ok: false, code: 429, error: 'Zu viele Bewerbungen von hier – bitte später nochmal.' };
+  const twitch = String(body.twitch || '').trim().replace(/^@/, '');
+  const login = cleanLogin(twitch);
+  if (!login || login.length < 3) return { ok: false, error: 'Bitte einen gültigen Twitch-Namen angeben.' };
+  const text = str(body.text, 600);
+  if (text.length < 10) return { ok: false, error: 'Bitte schreib ein paar Sätze, warum du mitmachen willst.' };
+  if (body.consent !== true) return { ok: false, error: 'Bitte der Speicherung zustimmen.' };
+  const png = typeof body.png === 'string' ? body.png : '';
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(png);
+  if (!m || png.length > 600000) return { ok: false, error: 'Charakterbild fehlt oder ist zu groß.' };
+  if (db.applications.filter(a => a.status === 'new').length >= 300) return { ok: false, error: 'Gerade sind sehr viele Bewerbungen offen – bitte später nochmal.' };
+  // gleiche Person bewirbt sich erneut → alte offene Bewerbung ersetzen
+  const old = db.applications.find(a => a.status === 'new' && a.twitchLogin === login);
+  const a = old || { id: uid(), status: 'new', playerId: '' };
+  Object.assign(a, { ts: now, twitch: str(twitch, 25), twitchLogin: login, discord: str(body.discord, 40), text, character: CATALOG.sanitize(body.character, [], db.creator.unlockAll), hasPng: true });
+  fs.writeFileSync(path.join(APP_DIR, a.id + '.png'), Buffer.from(m[1], 'base64'));
+  if (!old) db.applications.push(a);
+  hits.push(now); applyHits.set(ip, hits);
+  save();
+  console.log(`📝 Neue Bewerbung: ${a.twitch}`);
+  return { ok: true };
+}
+// Body mit Größenlimit lesen (öffentliche Route)
+function readLimited(req, max) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > max) { reject(new Error('zu groß')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch (e) { reject(e); } });
+    req.on('error', reject);
+  });
+}
+
 // ---------- Schnittstelle für den Twitch-Chat (server-twitch.js) und die Spiele ----------
 // Jede Chat-Nachricht: Chatter anlegen/aktualisieren. Rückgabe { banned } – gesperrte Chatter sieht niemand.
 function touchChatter(u) {
@@ -641,8 +745,26 @@ function addChatResult(o) {
   return r.id;
 }
 
+// Laufendes Chat-Ergebnis eines Spiels anlegen oder aktualisieren (z. B. Quiz: nach jeder Frage neu).
+// Rückgabe: Ergebnis-ID (bei leerer Liste wird ein vorhandenes Ergebnis gelöscht → null)
+function upsertChatResult(id, o) {
+  o = o || {};
+  const entries = withPlaces((o.entries || []).filter(e => e && isTwitchId(e.twitchId) && !isBannedId(e.twitchId))
+    .map(e => ({ twitchId: String(e.twitchId), name: str(e.name, 40) || (chatterById(e.twitchId) || {}).name || 'Zuschauer', points: Math.round(Number(e.points)) || 0 })));
+  let r = id ? db.results.find(x => x.id === id && isChat(x)) : null;
+  if (!entries.length) { if (r) { db.results = db.results.filter(x => x !== r); save(); } return null; }
+  if (!r) {
+    r = { id: uid(), ts: Date.now(), seasonId: db.currentSeasonId, game: str(o.game, 20) || 'chat', league: 'chat', label: str(o.label, 40) || 'Chat', note: '', showName: str(o.showName, 60), entries, void: false };
+    db.results.push(r);
+  } else { r.entries = entries; r.ts = Date.now(); if (o.label) r.label = str(o.label, 40); }
+  save();
+  return r.id;
+}
+function chatResultExists(id) { return !!(id && db.results.some(x => x.id === id && isChat(x))); }
+
 function exportData() {
-  return { ...db, active: {}, exportedAt: Date.now(), kind: 'jackpot-roster', players: db.players.map(p => ({ ...p, avatarData: readAvatarDataUrl(p) })) };
+  return { ...db, active: {}, exportedAt: Date.now(), kind: 'jackpot-roster', players: db.players.map(p => ({ ...p, avatarData: readAvatarDataUrl(p) })),
+    applications: db.applications.map(a => ({ ...a, pngData: readAppPng(a) })) };
 }
 
 // ---------- HTTP ----------
@@ -653,6 +775,26 @@ function handleRequest(req, res, ctx) {
 
   if (req.method === 'GET' && pathname === '/api/leaderboard') {
     ctx.sendJson(res, 200, leaderboard(q.get('season'), q.get('league')));
+    return true;
+  }
+  if (req.method === 'GET' && pathname === '/api/creator') { ctx.sendJson(res, 200, { ok: true, unlockAll: !!db.creator.unlockAll }); return true; }
+  if (req.method === 'POST' && pathname === '/api/apply') {
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    readLimited(req, 700000).then(body => {
+      let out;
+      try { out = submitApplication(body, ip); } catch (e) { out = { ok: false, error: 'Fehler beim Speichern' }; console.error(e); }
+      ctx.sendJson(res, out.ok ? 200 : (out.code || 400), out);
+    }).catch(() => ctx.sendJson(res, 413, { ok: false, error: 'Anfrage zu groß oder ungültig' }));
+    return true;
+  }
+  const apm = pathname.match(/^\/media\/app\/([A-Za-z0-9-]+)$/); // Bewerbungsbild – nur mit Login (?t=<token>)
+  if (req.method === 'GET' && apm) {
+    if (!ctx.isAuthed(req) && !(ctx.verifyToken && ctx.verifyToken(q.get('t')))) { ctx.sendJson(res, 401, { ok: false }); return true; }
+    fs.readFile(path.join(APP_DIR, apm[1] + '.png'), (err, buf) => {
+      if (err) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': buf.length, 'Cache-Control': 'private, max-age=600' });
+      res.end(buf);
+    });
     return true;
   }
   const cm = pathname.match(/^\/api\/leaderboard\/chatter\/(\d{1,20})$/);
@@ -704,4 +846,4 @@ function handleRequest(req, res, ctx) {
   return true;
 }
 
-module.exports = { init, snapshot, afterAction, clearActive, handleRequest, GAMES, touchChatter, isBanned, addChatResult, flush };
+module.exports = { init, snapshot, afterAction, clearActive, handleRequest, GAMES, touchChatter, isBanned, addChatResult, upsertChatResult, chatResultExists, flush };

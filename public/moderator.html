@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <title>Quizshow — Moderator</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="/games/chat/chatquiz-moderator.css">
 <script src="/admin/embed.js"></script>
 <style>
   body.moderator-body { padding: 0; }
@@ -334,7 +335,7 @@
           <option value="lobby">Spielauswahl</option>
         </select>
         <button class="btn-secondary" style="padding:7px 12px;font-size:13px" onclick="sendAction('SHOW_LOBBY',{})" title="Overlay zeigt wieder die 3 Spiele (mit Animation)">🎰 Zur Spielauswahl</button>
-        <a href="/" style="color:#fff;font-weight:700;font-size:13px;margin-left:4px" title="Startseite / Regie">Regie ↗</a>
+        <a href="/studio" style="color:#fff;font-weight:700;font-size:13px;margin-left:4px" title="Regie">Regie ↗</a>
         <a href="/admin.html#quiz" style="color:#fff;font-weight:700;font-size:13px;margin-left:4px" title="Show vorbereiten (Fragen, Spieler, Design)">Admin ↗</a>
       </div>
       <div class="board-switch">
@@ -562,6 +563,7 @@
   </div><!-- /#app-root -->
 
 <script src="client.js"></script>
+<script src="/games/chat/chatquiz-moderator.js"></script>
 <script src="moderator.js"></script>
 </body>
 </html>

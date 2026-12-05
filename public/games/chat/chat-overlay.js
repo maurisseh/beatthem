@@ -3,12 +3,18 @@
 //   „twitch“ → { config:{ channel, enabled, overlay:{ show, corner, max, fadeSec, size } }, status, recent? }
 //   „chat“   → { op:'add', msg } | { op:'del', ids } | { op:'clear', userId? }
 // Einstellungen: Admin → Tab „💬 Twitch-Chat“. Server: server-twitch.js
+// Zwei Einsätze: im Haupt-Overlay (Ecke aus den Einstellungen) und als eigene OBS-Quelle /chat.html
+// (mount(el, { standalone:true, style, size, max, fadeSec }) – füllt die ganze Quelle, Werte aus der Adresse).
+// Darstellung: style 'bubbles' = jede Nachricht eine Blase, 'box' = ein gemeinsamer Kasten.
 const ChatOverlay = (() => {
   const SIZES = { s: { w: 340, fs: 19 }, m: { w: 400, fs: 22 }, l: { w: 460, fs: 25 } };
   const EMOTE_URL = id => `https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(id)}/default/dark/2.0`;
   let box = null, list = null, head = null;
   let cfg = { channel: '', enabled: true, overlay: { show: true, corner: 'tl', max: 8, fadeSec: 0, size: 'm' } };
   let msgs = []; // { msg, el, timer }
+  let solo = null; // eigene OBS-Quelle: { style, size, max, fadeSec } (überschreibt die Overlay-Einstellungen)
+  const CORNER_LIST = ['tl', 'tr', 'bl', 'br', 'blb', 'brb'];
+  const ov = () => (solo ? { ...(cfg.overlay || {}), show: true, ...solo } : (cfg.overlay || {}));
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -28,7 +34,11 @@ const ChatOverlay = (() => {
     return FALLBACK[h % FALLBACK.length];
   }
 
-  function mount(stageEl) {
+  function mount(stageEl, opts) {
+    if (opts && opts.standalone) { // nur gesetzte Werte übernehmen, der Rest kommt aus den Admin-Einstellungen
+      solo = {};
+      ['style', 'size', 'max', 'fadeSec'].forEach(k => { if (opts[k] !== undefined && opts[k] !== null && opts[k] !== '') solo[k] = opts[k]; });
+    }
     box = document.createElement('div');
     box.id = 'chatbox';
     box.className = 'cb-tl cb-hidden';
@@ -52,7 +62,7 @@ const ChatOverlay = (() => {
     if (d.config) cfg = d.config;
     if (Array.isArray(d.recent)) { // frisch verbunden: Liste neu aufbauen (ohne Einflug-Animation)
       clearAll();
-      d.recent.slice(-cfg.overlay.max).forEach(m => add(m, true));
+      d.recent.slice(-(ov().max || 8)).forEach(m => add(m, true));
     }
     layout();
   }
@@ -65,10 +75,14 @@ const ChatOverlay = (() => {
 
   function layout() {
     if (!box) return;
-    const o = cfg.overlay || {};
+    const o = ov();
     const size = SIZES[o.size] || SIZES.m;
-    box.className = 'cb-' + (['tl', 'tr', 'bl', 'br'].includes(o.corner) ? o.corner : 'tl');
-    box.style.setProperty('--cb-w', avoidCam(o.corner, size.w) + 'px');
+    const style = o.style === 'box' ? ' cb-box' : ' cb-bubbles';
+    if (solo) box.className = 'cb-solo' + style;
+    else {
+      box.className = 'cb-' + (CORNER_LIST.includes(o.corner) ? o.corner : 'tl') + style;
+      box.style.setProperty('--cb-w', avoidCam(o.corner, size.w) + 'px');
+    }
     box.style.setProperty('--cb-fs', size.fs + 'px');
     head.innerHTML = `<i></i>Chat${cfg.channel ? ' · ' + esc(cfg.channel) : ''}`;
     while (msgs.length > (o.max || 8)) drop(msgs[0], true);
@@ -79,12 +93,12 @@ const ChatOverlay = (() => {
   function avoidCam(corner, w) {
     if (!window.Stage || !Stage.HOST_INNER) return w;
     const cam = Stage.HOST_INNER, pad = 60; // Rahmen (max. 40 px) + Abstand
-    const free = corner === 'tr' || corner === 'br' ? (1920 - 24) - (cam.x + cam.w + pad) : (cam.x - pad) - 24;
+    const free = corner === 'tr' || corner === 'br' || corner === 'brb' ? (1920 - 24) - (cam.x + cam.w + pad) : (cam.x - pad) - 24;
     return Math.max(220, Math.min(w, free));
   }
 
   function visibility() {
-    const o = cfg.overlay || {};
+    const o = ov();
     box.classList.toggle('cb-hidden', !o.show || !msgs.length);
   }
 
@@ -104,13 +118,13 @@ const ChatOverlay = (() => {
     list.appendChild(el);
     const item = { msg: m, el, timer: 0 };
     msgs.push(item);
-    const fade = Number((cfg.overlay || {}).fadeSec) || 0;
+    const fade = Number(ov().fadeSec) || 0;
     if (fade > 0) {
       const left = fade * 1000 - Math.max(0, Date.now() - (m.ts || Date.now()));
       if (left <= 0 && quiet) { drop(item, true); return; }
       item.timer = setTimeout(() => drop(item, false), Math.max(1000, left));
     }
-    while (msgs.length > ((cfg.overlay || {}).max || 8)) drop(msgs[0], true);
+    while (msgs.length > (ov().max || 8)) drop(msgs[0], true);
     visibility();
   }
 

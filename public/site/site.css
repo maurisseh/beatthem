@@ -1,0 +1,28 @@
+/* Jackpot — öffentliche Zuschauerseite: gemeinsame Navigation + Fußzeile (site.js) und Seiten-Bausteine. Baut auf /home/home.css auf. */
+.site-nav { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center;
+  padding: 10px clamp(10px, 3vw, 24px); background: linear-gradient(180deg, rgba(8,8,22,.82), rgba(8,8,22,.55)); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: 0 1px 0 rgba(255,255,255,.08); }
+.site-brand { margin-right: auto; display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 800; font-size: 20px; letter-spacing: -.03em; color: #fff; text-decoration: none; }
+.site-brand img { height: 30px; max-width: 130px; object-fit: contain; }
+.site-nav a.nl { padding: 8px 14px; border-radius: 12px; color: rgba(235,238,255,.78); text-decoration: none; font-weight: 700; font-size: 14px; }
+.site-nav a.nl:hover { color: #fff; background: rgba(255,255,255,.07); }
+.site-nav a.nl.is-on { color: #fff; background: rgba(255,255,255,.12); }
+.site-nav a.nl.cta { color: #111; background: linear-gradient(180deg, #fff, var(--accent) 170%); }
+.site-foot { position: relative; z-index: 1; display: flex; gap: 6px 18px; flex-wrap: wrap; justify-content: center; padding: 26px 16px 34px; font-size: 13px; color: rgba(235,238,255,.55); }
+.site-foot a { color: rgba(235,238,255,.75); text-decoration: none; }
+.site-foot a:hover { color: #fff; text-decoration: underline; }
+@media (max-width: 620px) { .site-brand { width: 100%; justify-content: center; margin: 0 0 4px; } .site-nav a.nl { padding: 7px 10px; font-size: 13px; } }
+
+/* ---------- Seiten-Bausteine ---------- */
+.pg { position: relative; z-index: 1; max-width: 1080px; margin: 0 auto; padding: clamp(22px, 5vh, 54px) clamp(14px, 3vw, 28px) 30px; display: flex; flex-direction: column; gap: clamp(22px, 4vh, 40px); }
+.pg-card { padding: 22px 24px; border-radius: 28px; background: linear-gradient(160deg, rgba(255,255,255,.1), rgba(255,255,255,.03));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.1), 0 20px 50px -26px rgba(0,0,0,.85); }
+.pg h1 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(34px, 6vw, 60px); letter-spacing: -.04em; line-height: 1.02; }
+.pg h2 { margin: 0 0 12px; font-family: var(--font-display); font-weight: 800; font-size: clamp(22px, 3vw, 30px); letter-spacing: -.03em; }
+.pg h3 { margin: 18px 0 6px; font-family: var(--font-display); font-size: 18px; }
+.pg p, .pg li { line-height: 1.6; color: rgba(235,238,255,.85); }
+.pg .muted { color: rgba(235,238,255,.6); font-size: 14px; }
+.grad { background: linear-gradient(90deg, var(--brand), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-row .glass-btn { padding: 13px 22px; font-size: 15px; text-decoration: none; }
+.warnbox { padding: 12px 16px; border-radius: 16px; background: rgba(255,170,40,.16); box-shadow: inset 0 0 0 1px rgba(255,190,90,.45); font-size: 14px; }

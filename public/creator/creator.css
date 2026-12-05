@@ -1,0 +1,71 @@
+/* Jackpot — Charakter-Baukasten (creator-ui.js). Alles unter .jc. Liquid-Glass-Look wie home.css (Variablen --brand/--accent). */
+
+.jc { display: grid; grid-template-columns: minmax(260px, 400px) 1fr; gap: 20px; align-items: start; color: #fff; }
+.jc-stage { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 12px; }
+.jc-spot { position: relative; aspect-ratio: 1; border-radius: 30px; overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 92%, rgba(0,0,0,.45) 0 18%, transparent 19%),
+    radial-gradient(circle at 50% 40%, rgba(var(--accent-rgb, 255,77,141), .35), transparent 60%),
+    linear-gradient(170deg, rgba(var(--brand-rgb, 109,91,255), .55), rgba(12,10,30,.92));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 0 1px rgba(255,255,255,.12), 0 24px 60px -24px rgba(0,0,0,.9); }
+.jc-spot::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 2px, transparent 2px 4px); }
+.jc-spot { padding: 5%; }
+.jc-big { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.jc-big.jc-pop { animation: jc-pop .45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes jc-pop { 0% { transform: scale(.9); } 100% { transform: none; } }
+.jc-under { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.jc-num { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px;
+  background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+.jc-numin { width: 58px; border: 0; border-radius: 999px; padding: 6px 10px; font: inherit; font-weight: 800; text-align: center;
+  color: #111; background: #fff; letter-spacing: .08em; }
+.jc-btn { border: 0; cursor: pointer; padding: 9px 16px; border-radius: 999px; font: inherit; font-weight: 700; font-size: 14px; color: #111;
+  background: linear-gradient(180deg, #fff, var(--accent, #ff4d8d) 170%); box-shadow: 0 8px 20px -10px rgba(0,0,0,.8); }
+.jc-btn.ghost { color: #fff; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.jc-btn:hover { filter: brightness(1.1); }
+
+.jc-panel { min-width: 0; border-radius: 26px; padding: 14px 16px 18px;
+  background: linear-gradient(160deg, rgba(255,255,255,.1), rgba(255,255,255,.03));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.1); }
+.jc-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: rgba(0,0,0,.3); margin-bottom: 12px; }
+.jc-tab { flex: 1; border: 0; cursor: pointer; border-radius: 12px; padding: 9px 8px; font: inherit; font-weight: 700; font-size: 14px;
+  color: rgba(235,238,255,.7); background: transparent; }
+.jc-tab.is-on { color: #fff; background: linear-gradient(160deg, rgba(var(--brand-rgb, 109,91,255), .9), rgba(var(--accent-rgb, 255,77,141), .7)); }
+.jc-body { display: flex; flex-direction: column; gap: 14px; max-height: min(70vh, 720px); overflow-y: auto; padding-right: 4px; }
+.jc-sec h4 { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: rgba(235,238,255,.6); }
+.jc-note { margin: 0; font-size: 13px; color: rgba(235,238,255,.75); line-height: 1.45; padding: 10px 12px; border-radius: 14px; background: rgba(0,0,0,.22); }
+
+.jc-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.jc-sw { width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer; background: var(--c);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,.25), 0 0 0 2px rgba(255,255,255,.12); transition: transform .15s ease; }
+.jc-sw:hover { transform: scale(1.1); }
+.jc-sw.is-on { box-shadow: inset 0 -3px 0 rgba(0,0,0,.25), 0 0 0 3px #fff, 0 0 18px rgba(255,255,255,.4); }
+
+.jc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.jc-tile { position: relative; border: 0; cursor: pointer; padding: 6px 4px 8px; border-radius: 16px; color: #fff; font: inherit;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; background: rgba(0,0,0,.25); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+  transition: transform .12s ease, box-shadow .15s ease; }
+.jc-tile:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.jc-tile.is-on { box-shadow: inset 0 0 0 2px #fff, 0 8px 22px -10px rgba(var(--accent-rgb, 255,77,141), .9); background: rgba(var(--brand-rgb, 109,91,255), .3); }
+.jc-th canvas { width: 64px; height: 64px; image-rendering: pixelated; display: block; border-radius: 10px; background: rgba(255,255,255,.05); }
+.jc-tn { font-size: 11px; font-weight: 600; text-align: center; line-height: 1.15; color: rgba(255,255,255,.85); }
+.jc-rar { display: none; }
+.jc-tile.is-locked .jc-th { filter: grayscale(.85) brightness(.55); }
+.jc-tile.is-locked { cursor: not-allowed; }
+.jc-lock { position: absolute; top: 4px; left: 4px; right: 4px; font-size: 9px; font-weight: 700; padding: 2px 4px; border-radius: 8px; text-align: center;
+  background: rgba(10,8,24,.85); color: #ffd479; }
+.jc-tile.r-rare .jc-th canvas { box-shadow: 0 0 0 2px #3b82f6; }
+.jc-tile.r-epic .jc-th canvas { box-shadow: 0 0 0 2px #a855f7; }
+.jc-tile.r-legendary .jc-th canvas { box-shadow: 0 0 0 2px #f5c518, 0 0 14px rgba(245,197,24,.5); }
+.jc-shake { animation: jc-shake .35s ease; }
+@keyframes jc-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+
+@media (max-width: 760px) {
+  .jc { grid-template-columns: 1fr; }
+  .jc-stage { position: static; max-width: 340px; margin: 0 auto; width: 100%; }
+  .jc-body { max-height: none; }
+}
+
+/* in Dialogen (Admin) erben Eingabefelder sonst die großen Dialog-Stile */
+.jc .jc-numin { width: 58px !important; min-width: 0; padding: 6px 10px !important; margin: 0 !important; border: 0 !important; font-size: 15px !important; }
+.jc .jc-num { width: auto; }

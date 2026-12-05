@@ -28,9 +28,9 @@ function mount(stageEl) {
         ${[0, 1, 2].map(i => `
         <div class="card">
           <div class="inner">
-            <div class="face back"><div class="panel">${EMBLEM}<div class="lbl">WAHRHEIT</div><div class="num">${i + 1}</div><div class="stamp">TOP SECRET</div></div></div>
+            <div class="face back"><div class="panel">${EMBLEM}<div class="lbl">WAHRHEIT</div><div class="num">${side === 'left' ? i + 1 : i + 4}</div><div class="stamp">TOP SECRET</div></div></div>
             <div class="face front"><div class="panel">
-              <div class="bar"><span>WAHRHEIT</span><b>#${i + 1}</b></div>
+              <div class="bar"><span>WAHRHEIT</span><b>#${side === 'left' ? i + 1 : i + 4}</b></div>
               <div class="body"></div>
               <div class="foot">AKTE ${side === 'left' ? 'A' : 'B'}-${i + 1}</div>
               <div class="verdict-stamp"></div>

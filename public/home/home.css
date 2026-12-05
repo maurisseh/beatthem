@@ -1,6 +1,7 @@
 /* Jackpot (Beat the M) — Startseite / Spielauswahl im Liquid-Glass-Look
    Komplett unter body.home-body gekapselt, beeinflusst keine anderen Seiten. */
 
+@font-face { font-family: 'Inter Display'; src: url('/fonts/InterDisplay-SemiBold.woff') format('woff'); font-weight: 600; font-display: swap; }
 @font-face { font-family: 'Inter Display'; src: url('/fonts/InterDisplay-Bold.woff') format('woff'); font-weight: 700; font-display: swap; }
 @font-face { font-family: 'Inter Display'; src: url('/fonts/InterDisplay-ExtraBold.woff') format('woff'); font-weight: 800; font-display: swap; }
 

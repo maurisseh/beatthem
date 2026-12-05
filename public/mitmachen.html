@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jackpot — Mitmachen</title>
+  <!-- Schriften lokal (keine Google-Server – DSGVO) -->
+  <link rel="stylesheet" href="/home/home.css">
+  <link rel="stylesheet" href="/site/site.css">
+  <link rel="stylesheet" href="/creator/creator.css">
+  <link rel="stylesheet" href="/mitmachen/mitmachen.css">
+</head>
+<body class="home-body mm-body">
+  <div class="home-bg" aria-hidden="true">
+    <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
+  </div>
+
+  <main class="mm">
+    <header class="mm-head">
+      <img id="mmLogo" class="mm-logo hidden" alt="">
+      <h1 id="mmTitle" class="mm-title">Jackpot</h1>
+      <p class="mm-kicker">Werde Kandidat in der Show</p>
+      <ol class="mm-steps" aria-label="Schritte">
+        <li data-step="1" class="is-on"><b>1</b> Charakter</li>
+        <li data-step="2"><b>2</b> Bewerbung</li>
+        <li data-step="3"><b>3</b> Fertig</li>
+      </ol>
+    </header>
+
+    <!-- Schritt 1: Charakter -->
+    <section id="mmStep1" class="mm-step">
+      <p class="mm-intro">Bau dir deinen Spielcharakter – so erscheinst du im Stream, wenn du als Kandidat dabei bist.
+        Jeder startet im <b>Jackpot-Trainingsanzug</b>. Frisur, Haare, Haut und Gesicht kannst du frei wählen.</p>
+      <div id="mmCreator"></div>
+      <div class="mm-nav"><span></span><button id="mmNext" class="glass-btn primary" type="button">Weiter zur Bewerbung →</button></div>
+    </section>
+
+    <!-- Schritt 2: Angaben -->
+    <section id="mmStep2" class="mm-step hidden">
+      <form id="mmForm" class="mm-form" novalidate>
+        <div class="mm-mini"><canvas id="mmMini" width="256" height="256" aria-hidden="true"></canvas><button type="button" class="mm-link" id="mmBack">← Charakter ändern</button></div>
+        <div class="mm-fields">
+          <label>Dein Twitch-Name <em>*</em>
+            <input name="twitch" maxlength="40" autocomplete="off" spellcheck="false" placeholder="z. B. maxmustermann" required></label>
+          <label>Dein Discord-Name <small>(damit wir dich erreichen)</small>
+            <input name="discord" maxlength="40" autocomplete="off" spellcheck="false" placeholder="z. B. max.m"></label>
+          <label>Warum willst du mitmachen? <em>*</em>
+            <textarea name="text" rows="5" maxlength="600" placeholder="Erzähl kurz was über dich – was kannst du gut, worauf hast du Lust?" required></textarea>
+            <span class="mm-count"><span id="mmCount">0</span>/600</span></label>
+          <label class="mm-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+          <label class="mm-check"><input type="checkbox" name="consent" required>
+            <span>Ich bin einverstanden, dass meine Angaben und mein Charakter für die Show gespeichert werden. Ich kann jederzeit verlangen, dass sie gelöscht werden.</span></label>
+          <p id="mmErr" class="mm-err hidden" role="alert"></p>
+          <div class="mm-nav"><span></span><button class="glass-btn primary" type="submit" id="mmSend">🎰 Bewerbung abschicken</button></div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Schritt 3: Fertig -->
+    <section id="mmStep3" class="mm-step hidden">
+      <div class="mm-done">
+        <canvas id="mmDone" width="320" height="320" aria-hidden="true"></canvas>
+        <h2>Bewerbung ist da! 🎉</h2>
+        <p>Danke, <b id="mmName"></b>! Wir schauen uns deine Bewerbung an und melden uns – über Discord oder im Twitch-Chat.
+          Wenn du genommen wirst, spielst du mit genau diesem Charakter.</p>
+        <div class="mm-nav center"><a class="glass-btn" href="/leaderboard.html">🏆 Zum Leaderboard</a><button class="glass-btn" type="button" id="mmAgain">Nochmal bewerben</button></div>
+      </div>
+    </section>
+
+    <footer class="mm-foot">Deine Angaben sehen nur der Streamer und das Show-Team. Kein Login nötig – später geht das auch direkt mit deinem Twitch-Account.</footer>
+  </main>
+
+  <script src="/creator/catalog.js"></script>
+  <script src="/creator/render.js"></script>
+  <script src="/creator/creator-ui.js"></script>
+  <script src="/mitmachen/mitmachen.js"></script>
+  <script src="/site/site.js"></script>
+</body>
+</html>

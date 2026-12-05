@@ -102,9 +102,11 @@ function formatTimer(sec) { return Math.floor(sec / 60) + ':' + String(sec % 60)
 function connectLiveState(rawOnState) {
   const onState = (s) => rawOnState(trackClock(s));
   // initial fetch, dann SSE-Stream für Live-Updates
-  fetch('/api/state').then(r => r.json()).then(onState);
+  // Mit Login (Moderator/Admin) liefert der Server alle Fragen + Antworten, ohne Login (Overlay) nur das, was im Stream zu sehen ist
+  const token = localStorage.getItem('modToken') || '';
+  fetch('/api/state', { headers: token ? { 'x-auth-token': token } : {} }).then(r => r.json()).then(onState);
 
-  const es = new EventSource('/api/events');
+  const es = new EventSource('/api/events' + (token ? '?t=' + encodeURIComponent(token) : ''));
   es.onmessage = (e) => {
     try {
       const state = JSON.parse(e.data);
@@ -127,7 +129,9 @@ function currentBoard(state) {
 
 // URL des Bildes einer Frage (wird vom Server einzeln ausgeliefert und vom Browser gecached)
 function questionImageUrl(q) {
-  return '/media/q/' + q.id + '?v=' + (q.mediaVer || 0);
+  // ungeöffnete Fragen gibt der Server nur mit Login heraus (Moderator) – das Overlay lädt nur die offene Frage
+  const token = localStorage.getItem('modToken') || '';
+  return '/media/q/' + q.id + '?v=' + (q.mediaVer || 0) + (token ? '&t=' + encodeURIComponent(token) : '');
 }
 
 // URL einer Sound-Frage (gleiche Route wie Bilder; Server liefert den richtigen Audio-Typ)

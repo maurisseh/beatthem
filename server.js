@@ -8,7 +8,10 @@ const path = require('path');
 const crypto = require('crypto');
 const home = require('./server-home'); // Startseite / Spielauswahl
 const roster = require('./server-roster'); // Spieler-Datenbank, Seasons, Leaderboard (eigene Datei in DATA_DIR/roster)
-const twitch = require('./server-twitch'); // Twitch-Chat anonym mitlesen (IRC), Chat-Box im Overlay (Einstellungen in DATA_DIR/twitch)
+const twitch = require('./server-twitch');
+const site = require('./server-site'); // öffentliche Zuschauerseite: nächste Show, Links, Impressum (DATA_DIR/site.json)
+const chatspy = require('./server-chatspy'); // Spy Master: Chat-Voting !1–!6
+const chatquiz = require('./server-chatquiz'); // Quiz: Zuschauer antworten im Chat (Fenster, Punkte, Chat-Liga) // Twitch-Chat anonym mitlesen (IRC), Chat-Box im Overlay (Einstellungen in DATA_DIR/twitch)
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -45,6 +48,7 @@ function isAuthed(req) { return verifyToken(req.headers['x-auth-token']); }
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(SHOWS_DIR)) fs.mkdirSync(SHOWS_DIR, { recursive: true });
 roster.init(DATA_DIR);
+site.init(DATA_DIR);
 
 // ============================================================
 // Default-State (modular: jedes Spiel lebt unter state.games.<id>)
@@ -1163,11 +1167,33 @@ let sseClients = [];
 // Fragen-Bilder (mediaData) werden NICHT mitgeschickt — das Overlay lädt sie einzeln über
 // /media/q/<id> (und der Browser cached sie). So bleibt jedes Live-Update klein.
 const slimReplacer = (key, value) => (key === 'mediaData' ? '' : key === 'seduction' ? publicSpy(value) : key === 'home' ? home.publicHome(value) : value);
-const slimJson = () => JSON.stringify({ ...state, serverNow: Date.now() }, slimReplacer); // serverNow: Uhr-Abgleich für den Timer
+// Öffentlich (Overlay in OBS, Zuschauer, die /api/state aufrufen): Fragen + Antworten erst, wenn sie im Stream zu sehen sind.
+// Sonst könnte der Chat beim Chat-Quiz die Lösungen einfach aus /api/state ablesen. Moderator/Admin (mit Login) bekommen alles.
+function publicJeopardy(jp) {
+  const act = jp.activeQuestion && jp.activeQuestion.qId;
+  return {
+    ...jp,
+    boards: jp.boards.map(b => ({
+      ...b,
+      categories: b.categories.map(c => ({
+        ...c,
+        questions: c.questions.map(q => (q.id === act
+          ? { ...q, mediaName: '', answer: jp.showAnswer ? q.answer : '' }
+          : { ...q, question: '', answer: '', mediaName: '' }))
+      }))
+    }))
+  };
+}
+const publicReplacer = (key, value) => (key === 'jeopardy' && value && Array.isArray(value.boards) ? publicJeopardy(value) : slimReplacer(key, value));
+// mod = true: mit Login (alle Fragen/Antworten), sonst öffentliche Fassung
+const slimJson = (mod) => JSON.stringify({ ...state, serverNow: Date.now() }, mod ? slimReplacer : publicReplacer); // serverNow: Uhr-Abgleich für den Timer
 
 function broadcastState() {
-  const payload = `data: ${slimJson()}\n\n`;
-  sseClients.forEach(res => res.write(payload));
+  let pub = null, mod = null;
+  sseClients.forEach(res => {
+    if (res._mod) res.write(mod || (mod = `data: ${slimJson(true)}\n\n`));
+    else res.write(pub || (pub = `data: ${slimJson(false)}\n\n`));
+  });
 }
 
 // Eigene SSE-Ereignisse neben dem State (z. B. „chat“, „twitch“). Alte Seiten hören nur auf onmessage → stört sie nicht.
@@ -1195,7 +1221,12 @@ const MIME = {
 
 function serveStatic(req, res) {
   let filePath = req.url.split('?')[0];
-  if (filePath === '/') filePath = '/index.html'; // Startseite / Spielauswahl
+  // Öffentliche Zuschauerseite: / (Start), /leaderboard, /spiele, /mitmachen, /impressum, /datenschutz
+  // Regie (früher /) liegt jetzt unter /studio – alte Links auf /index.html landen auch dort.
+  const ALIAS = { '/': '/start.html', '/studio': '/studio.html', '/studio/': '/studio.html', '/index.html': '/studio.html', '/leaderboard': '/leaderboard.html',
+    '/spiele': '/spiele.html', '/impressum': '/impressum.html', '/datenschutz': '/datenschutz.html' };
+  if (ALIAS[filePath]) filePath = ALIAS[filePath];
+  if (filePath === '/mitmachen' || filePath === '/mitmachen/') filePath = '/mitmachen.html'; // Bewerbung + Charakter-Baukasten
   const fullPath = path.join(PUBLIC_DIR, filePath);
   if (!fullPath.startsWith(PUBLIC_DIR)) {
     res.writeHead(403);
@@ -1243,7 +1274,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/state' && req.method === 'GET') {
     const wantFull = queryString.split('&').includes('full=1');
     if (wantFull && !isAuthed(req)) return sendJson(res, 401, { ok: false, error: 'Nicht angemeldet' });
-    const body = wantFull ? JSON.stringify(state) : slimJson();
+    const body = wantFull ? JSON.stringify(state) : slimJson(isAuthed(req));
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(body);
   }
@@ -1256,10 +1287,18 @@ const server = http.createServer(async (req, res) => {
 
   // Spieler-Datenbank / Leaderboard: /api/leaderboard (öffentlich), /media/roster/<id>, /api/roster* (Login)
   if (roster.handleRequest(req, res, {
-    getState: () => state, isAuthed, readBody, sendJson,
+    getState: () => state, isAuthed, verifyToken, readBody, sendJson,
     onStateChange: () => { saveState(); broadcastState(); },
     onHideChatter: (id) => twitch.hideUser(id)
   })) return;
+
+  // Chat-Quiz (Moderator): GET /api/chatquiz, POST /api/chatquiz { type: RESTART|STOP|VOID_ROUND|NEW_GAME }
+  if (chatquiz.handleRequest(req, res, { isAuthed, readBody, sendJson })) return;
+  // Spy-Master-Chat-Voting (Moderator): GET /api/chatspy, POST /api/chatspy { type: CLOSE|VOID_ROUND|NEW_GAME }
+  if (chatspy.handleRequest(req, res, { isAuthed, readBody, sendJson })) return;
+
+  // Website-Einstellungen: GET /api/site (öffentlich), POST /api/site (Login)
+  if (site.handleRequest(req, res, { isAuthed, readBody, sendJson })) return;
 
   // Twitch-Chat: GET /api/twitch (öffentlich), POST /api/twitch (Login) – Kanal, Overlay-Box, Testnachricht
   if (twitch.handleRequest(req, res, { isAuthed, readBody, sendJson })) return;
@@ -1271,6 +1310,10 @@ const server = http.createServer(async (req, res) => {
   const mediaMatch = pathname.match(/^\/media\/q\/([A-Za-z0-9-]+)$/);
   if (mediaMatch && req.method === 'GET') {
     const q = findQuestionById(mediaMatch[1]);
+    // Bild/Sound öffentlich nur für die gerade offene Frage – sonst Login (Header oder ?t=<token>, z. B. im Moderator)
+    const act = state.games.jeopardy.activeQuestion;
+    const qTok = new URLSearchParams(queryString).get('t');
+    if (q && !(act && act.qId === q.id) && !isAuthed(req) && !verifyToken(qTok)) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Noch nicht freigegeben'); }
     const m = q && q.mediaData ? /^data:([^;,]+)(;base64)?,([\s\S]*)$/.exec(q.mediaData) : null;
     if (!m) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Kein Bild'); }
     const buf = m[2] ? Buffer.from(m[3], 'base64') : Buffer.from(decodeURIComponent(m[3]));
@@ -1282,14 +1325,17 @@ const server = http.createServer(async (req, res) => {
     return res.end(buf);
   }
 
-  if (req.url === '/api/events' && req.method === 'GET') {
+  if (pathname === '/api/events' && req.method === 'GET') {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
       'Access-Control-Allow-Origin': '*'
     });
-    res.write(`data: ${slimJson()}\n\n`);
+    res._mod = verifyToken(new URLSearchParams(queryString).get('t')); // Moderator-Seiten hängen ?t=<token> an → volle Fragen/Antworten
+    res.write(`data: ${slimJson(res._mod)}\n\n`);
+    res.write(`event: chatquiz\ndata: ${JSON.stringify(chatquiz.publicView())}\n\n`); // Chat-Quiz: Fenster, Zähler, Top 3
+    res.write(`event: chatspy\ndata: ${JSON.stringify(chatspy.publicView())}\n\n`);   // Spy-Master-Voting
     res.write(`event: twitch\ndata: ${JSON.stringify(twitch.publicInfo(true))}\n\n`); // Chat-Box: Einstellungen + letzte Nachrichten
     sseClients.push(res);
     req.on('close', () => { sseClients = sseClients.filter(c => c !== res); });
@@ -1327,7 +1373,11 @@ const server = http.createServer(async (req, res) => {
     try {
       const action = await readBody(req);
       const endedBefore = roster.snapshot(state);
+      const winnerBefore = !!state.games.jeopardy.winnerShown;
+      const sdg = state.games.seduction || {}, spyBefore = { phase: sdg.phase, round: sdg.round };
       applyAction(action);
+      try { chatquiz.onAction(action, state, winnerBefore); } catch (e) { console.error('Chat-Quiz-Fehler:', e); }
+      try { chatspy.onAction(action, state, spyBefore); } catch (e) { console.error('Chat-Voting-Fehler:', e); }
       try { roster.afterAction(state, endedBefore, action); } catch (e) { console.error('Leaderboard-Wertung fehlgeschlagen:', e); }
       saveState();
       broadcastState();
@@ -1376,7 +1426,7 @@ const server = http.createServer(async (req, res) => {
       const file = path.join(SHOWS_DIR, id + '.json');
       const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
       state = deepMergeDefaults(migrateOldState(raw));
-      roster.clearActive();
+      roster.clearActive(); chatquiz.resetGame(); chatspy.resetGame(); // neue/geladene Show = neue Chat-Spiele
       saveState();
       broadcastState();
       return sendJson(res, 200, { ok: true });
@@ -1400,7 +1450,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const { name } = await readBody(req);
       state = defaultState();
-      roster.clearActive();
+      roster.clearActive(); chatquiz.resetGame(); chatspy.resetGame(); // neue/geladene Show = neue Chat-Spiele
       if (name) state.meta.name = name;
       saveState();
       broadcastState();
@@ -1419,12 +1469,17 @@ twitch.init(DATA_DIR, {
   // jede Nachricht: Chatter in der Spieler-Datenbank merken (über die Twitch-ID); gesperrte fallen hier raus
   accept: (msg) => !msg.userId || !roster.touchChatter({ id: msg.userId, login: msg.login, name: msg.name, color: msg.color }).banned
 });
+// Chat-Quiz hört auf die Chat-Nachrichten (twitch.subscribe) und bucht in die Chat-Liga
+chatquiz.init(DATA_DIR, { twitch, roster, getState: () => state, broadcast: broadcastEvent });
+chatspy.init(DATA_DIR, { twitch, roster, getState: () => state, broadcast: broadcastEvent });
 // Chatter werden gesammelt gespeichert → beim Beenden noch schnell schreiben
 ['SIGTERM', 'SIGINT'].forEach(sig => process.once(sig, () => { try { roster.flush(); } catch (e) { /* egal */ } process.exit(0); }));
 
 server.listen(PORT, () => {
   console.log('==========================================');
   console.log(' Jackpot (Beat the M) — Gameshow-Plattform läuft!');
+  console.log(` Zuschauer:  http://localhost:${PORT}/            (öffentliche Startseite)`);
+  console.log(` Regie:      http://localhost:${PORT}/studio`);
   console.log(` Moderator:  http://localhost:${PORT}/moderator.html`);
   console.log(` Overlay:    http://localhost:${PORT}/overlay.html`);
   console.log(` Leaderboard: http://localhost:${PORT}/leaderboard.html`);

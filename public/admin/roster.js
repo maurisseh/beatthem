@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const TOKEN_KEY = 'modToken';
-  let root = null, data = null, es = null, reloadTimer = 0, filter = '', showAllResults = false;
+  let root = null, data = null, es = null, reloadTimer = 0, filter = '', showAllResults = false, showOldApps = false;
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtDate = (ts) => ts ? new Date(ts).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '–';
@@ -87,6 +87,7 @@
       ${data.persistent ? '' : `<div class="rs-warn">⚠️ <b>Keine dauerhafte Speicherung:</b> <code>DATA_DIR</code> ist nicht gesetzt. Auf Render ist die Datenbank nach einem Neustart weg.
         Render-Disk unter <code>/var/data</code> einhängen und <code>DATA_DIR=/var/data</code> setzen. Bis dahin regelmäßig <b>Exportieren</b>.</div>`}
 
+      ${appsHtml()}
       <div class="rs-grid">
         <section class="rs-card rs-season">
           <div class="rs-kicker">Aktuelle Season</div>
@@ -160,6 +161,7 @@
                 ${p.archived ? '' : p.inShow
                   ? `<button class="rs-btn on" data-do="unshow" data-id="${esc(p.id)}" type="button">✓ In der Show</button>`
                   : `<button class="rs-btn" data-do="show" data-id="${esc(p.id)}" type="button">＋ In Show holen</button>`}
+                <button class="rs-link" data-do="character" data-id="${esc(p.id)}" type="button" title="Pixel-Charakter bauen – wird als Avatar übernommen">🎨 Charakter</button>
                 ${p.avatar ? `<button class="rs-link" data-do="avatar-del" data-id="${esc(p.id)}" type="button">Avatar weg</button>` : ''}
                 <button class="rs-link" data-do="archive" data-id="${esc(p.id)}" data-v="${p.archived ? '' : '1'}" type="button">${p.archived ? 'Reaktivieren' : 'Archivieren'}</button>
                 <button class="rs-link danger" data-do="delete" data-id="${esc(p.id)}" type="button">Löschen</button>
@@ -210,6 +212,70 @@
       </div>`;
   }
 
+  // ---------- Bewerbungen (/mitmachen) ----------
+  function appsHtml() {
+    const apps = data.applications || [];
+    const open = apps.filter(a => a.status === 'new');
+    const list = showOldApps ? apps : open;
+    const tok = encodeURIComponent(localStorage.getItem(TOKEN_KEY) || '');
+    const link = location.origin + '/mitmachen';
+    return `<section class="rs-card rs-apps">
+      <div class="rs-head">
+        <h2>📝 Bewerbungen ${open.length ? `<span class="rs-count rs-count-new">${open.length} neu</span>` : ''}</h2>
+        <label class="rs-check"><input type="checkbox" data-do="old-apps" ${showOldApps ? 'checked' : ''}> auch erledigte</label>
+        <label class="rs-check" title="Testmodus: im Baukasten sind alle Outfits frei wählbar (sonst nur der Trainingsanzug)"><input type="checkbox" data-do="unlock-all" ${data.creator && data.creator.unlockAll ? 'checked' : ''}> alle Items freischalten (Test)</label>
+        <a class="glass-btn" href="/mitmachen" target="_blank" rel="noopener">Seite ansehen ↗</a>
+        <button class="glass-btn" data-do="copy-apply" data-v="${esc(link)}" type="button">📋 Link kopieren</button>
+      </div>
+      <p class="rs-sub">Zuschauer bauen auf <b>${esc(link)}</b> ihren Charakter und bewerben sich (ohne Login). „Annehmen“ legt ein Profil mit Charakter + Twitch-Namen an
+        (oder aktualisiert das Profil mit gleichem Twitch-Namen).</p>
+      ${list.length ? `<div class="rs-applist">${list.map(a => `
+        <article class="rs-app is-${a.status}">
+          <img src="/media/app/${esc(a.id)}?t=${tok}&v=${a.ts}" alt="" loading="lazy">
+          <div class="rs-appmain">
+            <div class="rs-apphead"><b>${esc(a.twitch)}</b>
+              <a href="https://twitch.tv/${esc(a.twitchLogin)}" target="_blank" rel="noopener" class="rs-link">twitch ↗</a>
+              ${a.discord ? `<span class="rs-pill">Discord: ${esc(a.discord)}</span>` : ''}
+              <span class="rs-when">${fmtDate(a.ts)}</span>
+              ${a.status === 'accepted' ? `<span class="rs-tag ok">✓ angenommen${a.playerName ? ' → ' + esc(a.playerName) : ''}</span>` : a.status === 'rejected' ? '<span class="rs-tag warn">abgelehnt</span>' : '<span class="rs-tag chat">neu</span>'}
+            </div>
+            <p class="rs-apptext">${esc(a.text)}</p>
+            <div class="rs-ractions">
+              ${a.status !== 'accepted' ? `<button class="rs-btn on" data-do="app-accept" data-id="${esc(a.id)}" type="button">✓ Annehmen</button>` : ''}
+              ${a.status === 'new' ? `<button class="rs-btn" data-do="app-reject" data-id="${esc(a.id)}" type="button">Ablehnen</button>` : ''}
+              ${a.status === 'rejected' ? `<button class="rs-link" data-do="app-undo" data-id="${esc(a.id)}" type="button">wieder öffnen</button>` : ''}
+              <button class="rs-link danger" data-do="app-delete" data-id="${esc(a.id)}" type="button">Löschen</button>
+            </div>
+          </div>
+        </article>`).join('')}</div>` : `<p class="rs-sub">${showOldApps ? 'Noch keine Bewerbungen.' : 'Keine offenen Bewerbungen.'}</p>`}
+    </section>`;
+  }
+
+  // ---------- Charakter-Baukasten für ein Profil (Dialog) ----------
+  function openCharacter(p) {
+    if (!window.JackpotCreator) return toast('Baukasten nicht geladen', true);
+    let dlg = document.getElementById('rsCharDlg');
+    if (!dlg) {
+      dlg = document.createElement('div'); dlg.id = 'rsCharDlg'; dlg.className = 'dlg';
+      dlg.innerHTML = `<div class="dlg-card rs-chardlg"><h2 id="rsCharTitle"></h2><div id="rsCharBox"></div>
+        <div class="dlg-row"><button class="glass-btn" type="button" data-x="cancel">Abbrechen</button><button class="glass-btn primary" type="button" data-x="save">💾 Als Avatar speichern</button></div></div>`;
+      document.body.appendChild(dlg);
+    }
+    dlg.querySelector('#rsCharTitle').textContent = '🎨 Charakter: ' + p.name;
+    const cr = JackpotCreator.mount(dlg.querySelector('#rsCharBox'), { character: p.character || JackpotCatalog.defaultCharacter(), owned: p.inventory || [], unlockAll: true });
+    dlg.classList.remove('hidden');
+    dlg.onclick = async (e) => {
+      const x = e.target.closest('[data-x]');
+      if (e.target === dlg || (x && x.dataset.x === 'cancel')) { dlg.classList.add('hidden'); return; }
+      if (x && x.dataset.x === 'save') {
+        x.disabled = true;
+        const out = await act('PLAYER_CHARACTER', { id: p.id, character: cr.get(), png: cr.png() }, 'Charakter gespeichert');
+        x.disabled = false;
+        if (out) dlg.classList.add('hidden');
+      }
+    };
+  }
+
   // ---------- Bedienung ----------
   function onClick(e) {
     const el = e.target.closest('[data-do]');
@@ -243,6 +309,16 @@
         break;
       }
       case 'export': exportDb(); break;
+      case 'character': if (p) openCharacter(p); break;
+      case 'app-accept': act('APP_ACCEPT', { id }).then(out => { if (out) toast(out.created ? 'Angenommen – Profil angelegt' : 'Angenommen – Profil aktualisiert'); }); break;
+      case 'app-reject': act('APP_REJECT', { id }, 'Abgelehnt'); break;
+      case 'app-undo': act('APP_REJECT', { id, undo: true }); break;
+      case 'app-delete': if (confirm('Bewerbung endgültig löschen?')) act('APP_DELETE', { id }, 'Gelöscht'); break;
+      case 'copy-apply': {
+        const url = el.dataset.v;
+        (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast('Link kopiert')).catch(() => prompt('Link kopieren:', url));
+        break;
+      }
     }
   }
 
@@ -253,6 +329,8 @@
     else if (d === 'color') act('PLAYER_UPDATE', { id, color: el.value });
     else if (d === 'link' && el.value) act('LINK_SHOW_PLAYER', { showId: id, rosterId: el.value }, 'Verknüpft');
     else if (d === 'all-results') { showAllResults = el.checked; render(); }
+    else if (d === 'old-apps') { showOldApps = el.checked; render(); }
+    else if (d === 'unlock-all') act('CREATOR_SETTINGS', { unlockAll: el.checked }, el.checked ? 'Alle Items frei (Test)' : 'Nur Start-Outfit');
     else if (d === 'avatar' && el.files[0]) {
       try { act('PLAYER_UPDATE', { id, avatar: await readImage(el.files[0], 512) }, 'Avatar gespeichert'); }
       catch (err) { toast('Bild konnte nicht gelesen werden', true); }
