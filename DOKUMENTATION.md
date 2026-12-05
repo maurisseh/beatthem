@@ -11,9 +11,51 @@ Dieser Block wird am Ende jeder Arbeits-Session aktualisiert. Er ist dafür da,
 dass ein neuer Claude-Chat (oder du selbst) in 10 Sekunden weiß, woran gerade
 gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 
-**Zuletzt aktualisiert:** nach **Spieler-Datenbank + Season-Leaderboard** (Quiz-Arena-Teil „Spieler/Leaderboard“ in Beat the M); davor: Sound-Fragen im Quiz, Admin-Seite Teil 1
+**Zuletzt aktualisiert:** nach **Chat 1 des Twitch-Plans: Twitch-Chat-Anbindung, Chat-Liga, Chat im Overlay** (Plan: `claude/plan-twitch-chat-interaktion.md` im Project);
+davor: Spieler-Datenbank + Season-Leaderboard, Sound-Fragen im Quiz, Admin-Seite Teil 1
 
 **Funktioniert gerade:**
+- ✅ **TWITCH-CHAT-ANBINDUNG + CHAT-LIGA + CHAT IM OVERLAY (neu, Chat 1 des Twitch-Plans):**
+  **Server-Modul `server-twitch.js`** liest den Chat **anonym** (kein Login, kein API-Key, keine Abhängigkeit): Node-`tls` → `irc.chat.twitch.tv:6697`,
+  Nick `justinfan<Zahl>`, `CAP REQ :twitch.tv/tags twitch.tv/commands`, `JOIN #kanal`; „verbunden“ erst nach `ROOMSTATE`. **Auto-Reconnect** mit Backoff
+  1 s → 2 s → 4 s … max. 30 s, eigener `PING` alle 2 Min. (keine Antwort in 20 s → neu verbinden), Twitch-`RECONNECT` wird befolgt. Status:
+  `off|connecting|joining|connected|waiting|error`. Nachrichten: `{ id, ts, userId, login, name, color, text, me, parts[{t}|{e,n}], badges, mod, sub, vip, broadcaster }`
+  (Emotes als Teile, `/me` erkannt). `CLEARMSG`/`CLEARCHAT` (Mod löscht/Timeout/Ban) entfernt die Nachrichten auch im Overlay.
+  **Einstellungen in eigener Datei `<DATA_DIR>/twitch/twitch.json`** (nicht im Show-State): `{ channel, enabled, overlay:{ show, corner:'tl'|'tr'|'bl'|'br', max 3–12, fadeSec, size:'s'|'m'|'l' } }`.
+  Env `TWITCH_CHANNEL` = Startwert, falls noch kein Kanal gespeichert; `TWITCH_IRC_HOST/PORT/TLS=0` nur zum Testen mit eigenem IRC-Server.
+  **Weitergabe:** ins Overlay per SSE auf derselben Leitung `/api/events` als **eigene Ereignisse** `event: twitch` (Einstellungen + Status; beim Verbinden mit
+  `recent` = letzte 50 Nachrichten) und `event: chat` (`{op:'add',msg}` / `{op:'del',ids}` / `{op:'clear',userId?}`) → alte Seiten (nur `onmessage`) merken nichts.
+  `broadcastEvent(name, data)` in server.js. **Für die Spiele (Chat 2/3): `twitch.subscribe(fn)`** → `fn(msg)` für jede Nachricht eines NICHT gesperrten Chatters
+  (Testnachrichten gehen nicht an Spiele). Wichtig: `twitch.init()` steht in server.js direkt vor `server.listen` (braucht `sseClients`).
+  **Spieler-Datenbank (`server-roster.js`):** neu `chatters[{ id:<Twitch-User-ID>, login, name, color, firstSeen, lastSeen, msgs, banned, bot }]`,
+  Profile haben `twitchId` + `twitchLogin` (eine Twitch-ID gehört höchstens zu einem Profil), Ergebnisse der Chat-Liga: `league:'chat'`, `entries[{ twitchId, name, points, place }]`
+  (Kandidaten-Ergebnisse ohne `league`). Jede Chat-Nachricht → `roster.touchChatter()` (Chatter anlegen/aktualisieren, gesammelt gespeichert max. alle 5 s,
+  `roster.flush()` bei SIGTERM/SIGINT). Wurde ein Profil vorab nur mit dem **Twitch-Namen** verknüpft, wird die **Twitch-ID beim ersten Chatten automatisch ergänzt**.
+  Bekannte Bots (Nightbot, StreamElements, Streamlabs, Moobot, Fossabot …, Liste `KNOWN_BOTS`) werden beim ersten Auftauchen **automatisch gesperrt**.
+  Gesperrte: nicht im Overlay, nicht an Spiele, zählen nicht in der Chat-Liga. **Chat-Punkte buchen (für Chat 2/3): `roster.addChatResult({ game, label, entries:[{twitchId, name, points}] })`**
+  (Plätze werden berechnet, gesperrte fallen raus, Season = aktuelle). Chat-Liga-Wertung: Punkte, Spiele, Runden-Siege (Platz 1 mit > 0 Pkt), Name/Farbe/Avatar
+  kommen vom verknüpften Kandidaten-Profil, sonst vom Chatter. Kandidaten-Wertung ignoriert Chat-Ergebnisse komplett.
+  **Overlay:** Modul `public/games/chat/chat-overlay.js/.css` (alles unter `#chatbox`, `ChatOverlay.mount(stage)` + `ChatOverlay.attach(es)` in overlay.js – `connectLiveState`
+  gibt die EventSource zurück). Glas-Blasen mit Twitch-Farbe (dunkle Farben werden aufgehellt), Emotes von `static-cdn.jtvnw.net` (offline: Text statt Bild),
+  Badges 🎙/🛡/💎, max. 3 Zeilen pro Nachricht, Kopf „● Chat · kanal“. Ecken: oben links (24/24), oben rechts (unter dem Brett-Namen, top 104),
+  unten links/rechts (Unterkante y 776 = über den Avataren, wächst nach oben). Breite s/m/l = 340/400/460 px; `avoidCam()` begrenzt die Breite so, dass die Box
+  **nie in die Facecam** (Stage.HOST_INNER + 60 px) ragt. Leer = unsichtbar; „Ausblenden nach“ lässt Nachrichten verschwinden; bei Gewinner-Animation ausgeblendet.
+  Die Box liegt in den Ecken **über dem Rand des Quizbretts** (das Brett füllt die ganze Breite) – darum gibt es Größe/Anzahl/Ausblenden.
+  **Admin → neuer Tab „💬 Twitch-Chat“** (`#twitch`, eigener Bereich `public/admin/twitch.js/.css`, nutzt die `.rs-*`-Optik aus roster.css; admin.js hat jetzt eine
+  `PANELS`-Liste für Bereiche ohne iframe): Kanal (auch als Link einfügbar), Status live, „Chat mitlesen“ an/aus, „Neu verbinden“; Chat im Overlay (an/aus,
+  Ecke per Mini-Bühne mit Facecam-Platz, Größe, Anzahl, Ausblenden, „Testnachricht“, „Box leeren“); Live-Chat (letzte 30, „sperren“ per Hover);
+  Chatter-Liste (Filter alle/mit Punkten/mit Profil/gesperrt, Suche, Nachrichten, zuletzt, Chat-Punkte Season/gesamt, **Profil verknüpfen** per Auswahl, „＋ Profil“,
+  „± Pkt.“, sperren/entsperren, löschen = Chatter + alle seine Chat-Punkte weg). **Tab „Spieler & Seasons“:** jedes Profil hat ein Feld **„Twitch-Name“**
+  (✓ verbunden / ⏳ wartet auf Chat); Chat-Ergebnisse stehen mit Badge „💬 Chat-Liga“ in „Gewertete Spiele“ (Nicht werten / Löschen wie gehabt).
+  **`/leaderboard.html`:** Umschalter **🎤 Kandidaten | 💬 Chat-Liga** (Adresse `#s0` / `#s0/chat`, Kurzform `#chat`), Chat-Liga in Lila, „+N weitere“ bei langen
+  Ergebnissen, 🎤 = Zuschauer ist auch Kandidat. Profil zeigt **beides** („🎤 Als Kandidat“ + „💬 Chat-Liga“, Twitch-Link); reine Zuschauer: `#s0/chat/c/<twitchId>`.
+  **API:** öffentlich `GET /api/twitch` (Einstellungen, Status, letzte Nachrichten), `GET /api/leaderboard?season=&league=chat`, `GET /api/leaderboard/chatter/<twitchId>`
+  (verknüpft → liefert das Kandidaten-Profil); mit Login `POST /api/twitch {type: CONFIG|RECONNECT|TEST|CLEAR, payload}`, `GET /api/roster/chatters`,
+  `POST /api/roster` neu: `PLAYER_TWITCH {id, login}` · `CHATTER_LINK {twitchId, rosterId|null}` · `CHATTER_TO_PROFILE {twitchId}` · `CHATTER_BAN {twitchId, banned}` ·
+  `CHATTER_DELETE {twitchId}` · `CHAT_POINTS {twitchId, points, note}`. Export/Import der Spieler-Datenbank enthält Chatter + Twitch-Verknüpfungen.
+  **Getestet:** mit eigenem Mini-IRC-Server (Klartext + TLS): Verbinden, Tags/Emotes/`/me`, Bot-Sperre, CLEARMSG, Abbruch → automatische Neuverbindung,
+  Chat-Liga/Profile/Sperren/Löschen, Overlay in allen 4 Ecken (Facecam frei), Ausblenden, Admin + Leaderboard ohne JS-Fehler. **Nicht getestet:** echter Twitch-Server
+  (Testumgebung ohne Internet) → beim ersten Stream im Admin auf „● Verbunden“ achten.
 - ✅ **SPIELER-DATENBANK + SEASON-LEADERBOARD (neu):** feste Spielerprofile, die in jede Show geholt werden; Punkte gehen am Spielende
   **automatisch** ins Profil und ins Leaderboard der laufenden Season (Start: „Season 0“). Server-Modul **`server-roster.js`** (server.js braucht nur
   ein paar Zeilen: `require`, `roster.init(DATA_DIR)`, `roster.handleRequest(...)` vor den Medien-Routen, `snapshot`/`afterAction` im `/api/action`-Handler,
@@ -196,7 +238,10 @@ gearbeitet wird — ohne den Rest der Doku lesen zu müssen.
 - ⬜ Soundboard-UI, Mehrfach-Show-UI, restliche Spiele, Tastatur-Shortcuts
 
 **Nächster konkreter Schritt (Vorschlag):**
-→ **Admin-Seite Teil 2: Tab „Spiele anlegen“** (oder, falls gewünscht: Quiz-Arena-Avatar-Baukasten an die Spieler-Datenbank anbinden) (Plan siehe Punkt „Admin-Seite, Teil 1“ oben). Danach: Beichten in den Overlay-Umschalter,
+→ **Chat 2 des Twitch-Plans: Quiz – Antworten im Chat** (Antwortfenster 15 s + Stream-Verzögerung 3 s, tolerante Antwortprüfung, Punkte 10/7/5/3,
+Top 3 im Overlay oben rechts, Spielende-Stats). Andocken: `twitch.subscribe(fn)` (Nachrichten) + `roster.addChatResult(...)` (Punkte buchen), siehe Punkt
+„Twitch-Chat-Anbindung“ oben. Die Chat-Box sitzt dann besser oben links/unten links (oben rechts kommt die Top 3). Danach Chat 3 (Spy-Master-Voting).
+Weiter offen (eigene Chats): **Admin-Seite Teil 2: Tab „Spiele anlegen“** (oder, falls gewünscht: Quiz-Arena-Avatar-Baukasten an die Spieler-Datenbank anbinden) (Plan siehe Punkt „Admin-Seite, Teil 1“ oben). Danach: Beichten in den Overlay-Umschalter,
 9:16-Variante von Spy Master, Quiz-Arena-Anbindung, Emoji-Rätsel-Oberfläche.
 
 **So startest du damit einen neuen Chat:**
@@ -279,13 +324,18 @@ Setup-Aufwand, und ohne Kompatibilitätsprobleme bei Hosting-Anbietern.
 ```
 jeopardy-stream/
 ├── server.js                  ← Der komplette Server: State, Reducer, HTTP-API
+├── server-roster.js           ← Spieler-Datenbank, Seasons, Leaderboard, Chatter + Chat-Liga
+├── server-twitch.js           ← Twitch-Chat anonym (IRC/TLS), Chat-Box-Einstellungen, /api/twitch
+├── server-home.js             ← Startseite/Regie, Spielauswahl im Overlay
 ├── README.md                  ← Kurzanleitung für Endnutzer (Start, OBS-Setup)
 ├── DOKUMENTATION.md            ← Dieses Dokument
 │
 ├── data/                       ← Laufzeitdaten (wird automatisch angelegt)
 │   ├── state.json               aktuell "live" geladene Show (auto-gespeichert)
-│   └── shows/                   abgelegte, benannte Shows (Mehrfach-Speicherstände)
-│       └── <slug>-<timestamp>.json
+│   ├── shows/                   abgelegte, benannte Shows (Mehrfach-Speicherstände)
+│   │   └── <slug>-<timestamp>.json
+│   ├── roster/                  Spieler-Datenbank (roster.json: Profile, Chatter, Seasons, Ergebnisse) + avatars/
+│   └── twitch/twitch.json       Twitch-Kanal + Einstellungen der Chat-Box im Overlay
 │
 └── public/                     ← Alles, was der Browser lädt
     ├── moderator.html            Moderator-Dashboard (Login + Steuerung)

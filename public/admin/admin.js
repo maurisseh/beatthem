@@ -20,6 +20,10 @@
       panel: 'roster',
       hint: 'Spieler-Datenbank: feste Profile, die du in jede Show holst. Punkte werden am Spielende automatisch gutgeschrieben. Öffentlich: <a href="/leaderboard.html" target="_blank" rel="noopener">Leaderboard ↗</a>'
     },
+    twitch: {
+      panel: 'twitch',
+      hint: 'Twitch-Chat anonym mitlesen (ohne Login/API-Key), Chat-Box im Overlay, Chatter sperren, Chat-Liga. Öffentlich: <a href="/leaderboard.html#chat" target="_blank" rel="noopener">Chat-Liga ↗</a>'
+    },
     quiz: {
       frame: 'mod', url: '/moderator.html?embed=quiz',
       hint: 'Bretter, Kategorien und Fragen vorbereiten. Live-Steuerung in der Show: <a href="/moderator.html">Quiz-Moderator ↗</a>'
@@ -35,6 +39,11 @@
   };
 
   const $ = (s) => document.querySelector(s);
+  // Eigene Bereiche (kein iframe): Tab-Name → Element + Modul (window.<mod>.open(el) / .close())
+  const PANELS = {
+    roster: { el: '#admRoster', mod: 'JackpotRoster' },
+    twitch: { el: '#admTwitch', mod: 'JackpotTwitch' }
+  };
   const frames = {};        // name → iframe
   const ready = {};         // name → true, sobald die eingebettete Seite geladen ist
   let current = null;
@@ -95,14 +104,17 @@
     if (!loggedIn) return;
     $('#admEmpty').classList.add('hidden');
     const t = TABS[name];
-    const panel = $('#admRoster');
-    panel.classList.toggle('is-active', t.panel === 'roster');
+    Object.keys(PANELS).forEach(k => {
+      const el = $(PANELS[k].el), mod = window[PANELS[k].mod];
+      el.classList.toggle('is-active', t.panel === k);
+      if (t.panel !== k && mod) mod.close();
+    });
     if (t.panel) { // eigener Bereich statt iframe
       Object.values(frames).forEach(x => x.classList.remove('is-active'));
-      if (window.JackpotRoster) window.JackpotRoster.open(panel);
+      const mod = window[PANELS[t.panel].mod];
+      if (mod) mod.open($(PANELS[t.panel].el));
       return;
     }
-    if (window.JackpotRoster) window.JackpotRoster.close();
     const f = frameFor(t.frame, t.url);
     Object.values(frames).forEach(x => x.classList.toggle('is-active', x === f));
     applySection();
@@ -132,8 +144,7 @@
   }
   window.JackpotAdminAuthLost = () => { if (loggedIn) { resetFrames(); showLogin('Sitzung abgelaufen – bitte erneut anmelden.'); } };
   function resetFrames() {
-    if (window.JackpotRoster) window.JackpotRoster.close();
-    $('#admRoster').classList.remove('is-active');
+    Object.values(PANELS).forEach(p => { if (window[p.mod]) window[p.mod].close(); $(p.el).classList.remove('is-active'); });
     Object.keys(frames).forEach(k => { frames[k].remove(); delete frames[k]; delete ready[k]; });
     $('#admEmpty').classList.remove('hidden');
   }

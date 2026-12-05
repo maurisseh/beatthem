@@ -106,3 +106,24 @@
   .lbp-stats { grid-template-columns: repeat(2, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .lb-anim .lb-pod { animation: none; } }
+
+/* ---------- Umschalter Kandidaten | Chat-Liga ---------- */
+.lb-league { display: flex; gap: 4px; padding: 5px; margin-top: 8px; border-radius: 20px;
+  background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.lb-lg { border: 0; cursor: pointer; border-radius: 15px; padding: 10px 20px; background: transparent;
+  font-family: var(--font-display); font-weight: 800; font-size: 16px; letter-spacing: -.01em; color: rgba(235,238,255,.7);
+  transition: background .25s ease, color .2s ease; }
+.lb-lg:hover { color: #fff; background: rgba(255,255,255,.07); }
+.lb-lg.is-active { color: #111; background: linear-gradient(180deg, #fff, var(--accent) 170%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 8px 22px -8px rgba(var(--accent-rgb, 255,77,141), .8); }
+.lb-chat .lb-lg.is-active { background: linear-gradient(180deg, #fff, #9146ff 170%); box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 8px 22px -8px rgba(145,70,255,.9); }
+.lb-chat .lb-pstep { background: linear-gradient(180deg, rgba(145,70,255,.6), rgba(255,255,255,.03)); }
+.lb-chat .p1 .lb-pstep { background: linear-gradient(180deg, rgba(145,70,255,.85), rgba(var(--accent-rgb, 255,77,141), .3) 70%, rgba(255,255,255,.03)); }
+.lb-chatinfo { margin: 12px 0 0; text-align: center; font-size: 13px; color: rgba(235,238,255,.6); }
+.lb-cand { font-style: normal; font-size: 13px; margin-left: 4px; }
+.lb-more { color: rgba(235,238,255,.5); }
+.lb-game.g-chat, .lbp-hist .lb-game.g-chat { background: rgba(145,70,255,.5); }
+.lbp-sec { margin: 6px 0 10px !important; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.1); font-size: 17px !important; }
+.lbp-top + .lbp-sec { border-top: 0; padding-top: 0; }
+.lbp-tw { color: #cdb6ff; text-decoration: none; font-weight: 600; }
+.lbp-tw:hover { text-decoration: underline; }

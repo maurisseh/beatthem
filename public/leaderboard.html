@@ -20,6 +20,10 @@
       <img id="lbLogo" class="lb-logo hidden" alt="">
       <h1 id="lbTitle" class="lb-title">Jackpot</h1>
       <p class="lb-kicker">Leaderboard</p>
+      <nav id="lbLeague" class="lb-league" aria-label="Wertung wählen">
+        <button type="button" class="lb-lg is-active" data-league="show">🎤 Kandidaten</button>
+        <button type="button" class="lb-lg" data-league="chat">💬 Chat-Liga</button>
+      </nav>
       <nav id="lbSeasons" class="lb-seasons" aria-label="Season wählen"></nav>
       <p id="lbMeta" class="lb-meta"></p>
     </header>
@@ -28,6 +32,7 @@
     <section class="lb-table-wrap">
       <ol id="lbList" class="lb-list"></ol>
       <p id="lbEmpty" class="lb-empty hidden">In dieser Season wurde noch nichts gespielt.</p>
+      <p id="lbChatInfo" class="lb-chatinfo hidden">Die Chat-Liga ist die Wertung für alle Zuschauer: Wer im Twitch-Chat mitspielt, sammelt hier eigene Punkte – getrennt von den Kandidaten.</p>
     </section>
 
     <section class="lb-recent-wrap">

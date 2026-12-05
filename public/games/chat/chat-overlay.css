@@ -1,0 +1,53 @@
+/* Jackpot — Twitch-Chat-Box im Overlay (/overlay.html). Alles unter #chatbox gekapselt.
+   Position: eine der vier Ecken (Admin → Twitch-Chat). Liegt NIE über deiner Facecam (unten Mitte):
+   oben links/rechts = über dem Spielfeld-Rand, unten links/rechts = über den Spieler-Avataren. */
+
+#chatbox {
+  position: absolute; z-index: 26; pointer-events: none;
+  width: var(--cb-w, 400px);
+  display: flex; flex-direction: column; gap: 8px;
+  font-family: 'Inter', 'Inter Display', system-ui, sans-serif;
+  font-size: var(--cb-fs, 22px); line-height: 1.3; color: #fff;
+  transition: opacity .4s ease;
+}
+#chatbox.cb-hidden { opacity: 0; }
+#chatbox.cb-tl { left: 24px; top: 24px; }
+#chatbox.cb-tr { right: 24px; top: 104px; }              /* unter dem Brett-Namen oben rechts */
+#chatbox.cb-bl { left: 24px; bottom: 304px; justify-content: flex-end; }   /* Unterkante über den Avataren (y 776) */
+#chatbox.cb-br { right: 24px; bottom: 304px; justify-content: flex-end; }
+#chatbox.cb-bl, #chatbox.cb-br { flex-direction: column-reverse; }          /* Kopf unten, Liste wächst nach oben */
+#stage.winner-on #chatbox { opacity: 0; }                                   /* Gewinner-Animation gehört allein auf die Bühne */
+
+.cb-head {
+  align-self: flex-start; display: flex; align-items: center; gap: 8px;
+  padding: 5px 14px 5px 10px; border-radius: 999px;
+  font-family: var(--font-quiz, 'Inter Display', system-ui); font-weight: 700; font-size: .7em; letter-spacing: .01em;
+  color: rgba(255,255,255,.92);
+  background: linear-gradient(160deg, rgba(var(--primary-rgb, 109,91,255), .75), rgba(var(--secondary-rgb, 255,77,141), .55));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 8px 20px -10px rgba(0,0,0,.8);
+}
+.cb-head i { width: 9px; height: 9px; border-radius: 50%; background: #ff3b5c; box-shadow: 0 0 10px #ff3b5c; font-style: normal; }
+#chatbox.cb-tr .cb-head, #chatbox.cb-br .cb-head { align-self: flex-end; }
+
+.cb-list { display: flex; flex-direction: column; gap: 6px; }
+#chatbox.cb-tr .cb-list, #chatbox.cb-br .cb-list { align-items: flex-end; }
+
+.cb-msg {
+  max-width: 100%; padding: 7px 14px 8px; border-radius: 18px;
+  background: linear-gradient(160deg, rgba(14,14,34,.86), rgba(10,10,26,.78));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.07), 0 10px 22px -14px rgba(0,0,0,.9);
+  animation: cb-in .35s cubic-bezier(.2,1.2,.4,1) both;
+}
+.cb-inner { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  overflow-wrap: anywhere; word-break: break-word; }   /* max. 3 Zeilen pro Nachricht */
+.cb-msg.cb-out { animation: cb-out .5s ease forwards; }
+.cb-name { font-weight: 800; margin-right: 6px; color: var(--uc, #fff); }
+.cb-name::after { content: ':'; color: rgba(255,255,255,.55); font-weight: 600; }
+.cb-msg.cb-me .cb-name::after { content: ''; }
+.cb-msg.cb-me .cb-text { font-style: italic; color: var(--uc, #fff); }
+.cb-badge { display: inline-block; margin-right: 5px; font-size: .78em; vertical-align: 1px; }
+.cb-emote { height: 1.35em; width: auto; vertical-align: -0.32em; margin: 0 1px; }
+.cb-msg.cb-test { box-shadow: inset 0 0 0 2px rgba(var(--secondary-rgb, 255,77,141), .7); }
+
+@keyframes cb-in { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes cb-out { to { opacity: 0; transform: translateX(-12px); } }

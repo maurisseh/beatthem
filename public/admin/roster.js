@@ -94,7 +94,7 @@
             <input id="rsSeasonName" class="rs-input rs-season-name" value="${esc(season.name)}" maxlength="40" aria-label="Name der Season">
             <span class="rs-pill">seit ${fmtDate(season.startedAt).split(',')[0]}</span>
           </div>
-          <p class="rs-sub">${results.filter(r => r.game !== 'manual' && r.seasonId === season.id).length} gewertete Spiele · ${data.rows.filter(r => r.games).length} Spieler mit Punkten</p>
+          <p class="rs-sub">${results.filter(r => r.game !== 'manual' && r.league !== 'chat' && r.seasonId === season.id).length} gewertete Spiele · ${data.rows.filter(r => r.games).length} Spieler mit Punkten</p>
           <div class="rs-row">
             <a class="glass-btn" href="/leaderboard.html" target="_blank" rel="noopener">🏆 Leaderboard ansehen ↗</a>
             <button class="glass-btn" data-do="season-new" type="button">＋ Neue Season starten</button>
@@ -151,6 +151,11 @@
                 <span><b>${r.wins}</b> 🏆</span>
                 ${r.games || r.points ? `<span class="rs-rank">#${r.rank}</span>` : ''}
               </div>
+              <div class="rs-prow rs-tw" title="Twitch-Name: verbindet das Profil mit dem Chat (Chat-Liga-Punkte gehören dann zu diesem Profil)">
+                <span class="rs-twicon">💬</span>
+                <input class="rs-input rs-twin" value="${esc(p.twitchLogin || '')}" maxlength="40" placeholder="Twitch-Name" data-do="twitch" data-id="${esc(p.id)}" autocomplete="off" spellcheck="false" aria-label="Twitch-Name">
+                ${p.twitchId ? '<span class="rs-tag ok" title="Twitch-ID bekannt">✓ verbunden</span>' : p.twitchLogin ? '<span class="rs-tag warn" title="Die Twitch-ID wird ergänzt, sobald die Person zum ersten Mal im Chat schreibt">⏳ wartet auf Chat</span>' : ''}
+              </div>
               <div class="rs-prow rs-actions">
                 ${p.archived ? '' : p.inShow
                   ? `<button class="rs-btn on" data-do="unshow" data-id="${esc(p.id)}" type="button">✓ In der Show</button>`
@@ -173,14 +178,14 @@
           ${results.length ? `<ul class="rs-results">${results.map(r => `
             <li class="${r.void ? 'is-void' : ''}">
               <div class="rs-rhead">
-                <span class="rs-game g-${esc(r.game)}">${esc(r.label)}</span>
+                <span class="rs-game g-${esc(r.game)}">${esc(r.label)}</span>${r.league === 'chat' ? '<span class="rs-tag chat">💬 Chat-Liga</span>' : ''}
                 <span class="rs-when">${fmtDate(r.ts)}${showAllResults ? ' · ' + esc(seasonName(r.seasonId)) : ''}</span>
                 ${r.active ? '<span class="rs-tag ok" title="Punktkorrekturen im Spiel werden noch übernommen">läuft mit</span>' : ''}
                 ${r.void ? '<span class="rs-tag warn">zählt nicht</span>' : ''}
               </div>
               ${r.note ? `<div class="rs-note">${esc(r.note)}</div>` : ''}
               <div class="rs-entries">${r.entries.slice().sort((a, b) => a.place - b.place).map(e => `
-                <span class="rs-entry${e.rosterId ? '' : ' guest'}"><i>${e.place}.</i> ${esc(e.name)} <b>${fmtPts(e.points)}</b></span>`).join('')}
+                <span class="rs-entry${e.rosterId || e.twitchId ? '' : ' guest'}"><i>${e.place}.</i> ${esc(e.name)} <b>${fmtPts(e.points)}</b></span>`).join('')}
               </div>
               <div class="rs-ractions">
                 <button class="rs-link" data-do="void" data-id="${esc(r.id)}" data-v="${r.void ? '' : '1'}" type="button">${r.void ? 'Wieder werten' : 'Nicht werten'}</button>
@@ -244,6 +249,7 @@
   async function onChange(e) {
     const el = e.target, d = el.dataset.do, id = el.dataset.id;
     if (d === 'name') act('PLAYER_UPDATE', { id, name: el.value });
+    else if (d === 'twitch') act('PLAYER_TWITCH', { id, login: el.value }, el.value.trim() ? 'Twitch-Name gespeichert' : 'Twitch-Verknüpfung gelöst');
     else if (d === 'color') act('PLAYER_UPDATE', { id, color: el.value });
     else if (d === 'link' && el.value) act('LINK_SHOW_PLAYER', { showId: id, rosterId: el.value }, 'Verknüpft');
     else if (d === 'all-results') { showAllResults = el.checked; render(); }

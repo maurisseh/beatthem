@@ -11,6 +11,12 @@
 // Solange das Spiel beendet bleibt, werden Korrekturen (z. B. Punkte nachträglich angepasst) in dasselbe
 // Ergebnis übernommen. Ein neues Spiel beginnt, sobald GAMES[x].fresh() gilt (Punkte auf 0 / Spy-Reset).
 // Neues Spiel anbinden = einen Eintrag in GAMES ergänzen, sonst nichts.
+//
+// Chat-Liga (Twitch-Zuschauer): eigene Wertung NEBEN den Kandidaten, gleiche Seasons.
+//   chatters[{ id:<Twitch-User-ID>, login, name, color, firstSeen, lastSeen, msgs, banned, bot }]
+//   players[].twitchId / twitchLogin  → ein Mensch = eine Twitch-ID (Kandidaten-Profil + Chat-Punkte gehören zusammen)
+//   results[] mit league:'chat' und entries[{ twitchId, name, points, place }]  (Kandidaten-Ergebnisse: league fehlt / 'show')
+// Chat-Punkte werden von den Spielen über addChatResult() gebucht (Quiz/Spy ab Chat 2/3), Bonus über CHAT_POINTS.
 
 const fs = require('fs');
 const path = require('path');
@@ -51,6 +57,16 @@ const GAMES = {
 const uid = () => crypto.randomUUID();
 const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 const isColor = v => /^#[0-9a-f]{6}$/i.test(v || '');
+const isTwitchId = v => /^\d{1,20}$/.test(String(v == null ? '' : v));
+// „@Name“, „twitch.tv/name“ oder „Name“ → „name“ (Twitch-Logins: a–z, 0–9, _)
+function cleanLogin(v) {
+  let s = String(v == null ? '' : v).trim().toLowerCase();
+  s = s.replace(/^https?:\/\//, '').replace(/^(www\.|m\.)?twitch\.tv\//, '').replace(/^[@#]/, '').split(/[/?#\s]/)[0];
+  return /^[a-z0-9_]{2,25}$/.test(s) ? s : '';
+}
+// Bekannte Chat-Bots: werden beim ersten Auftauchen automatisch gesperrt (im Admin wieder freigebbar)
+const KNOWN_BOTS = new Set(['nightbot', 'streamelements', 'streamlabs', 'moobot', 'fossabot', 'wizebot', 'soundalerts', 'sery_bot',
+  'kofistreambot', 'botrixoficial', 'commanderroot', 'pokemoncommunitygame', 'streamstickers', 'blerp', 'own3d', 'lumiastream', 'tangiabot']);
 
 function defaultDb() {
   const now = Date.now();
@@ -58,8 +74,9 @@ function defaultDb() {
     version: 1,
     seasons: [{ id: 's0', name: 'Season 0', startedAt: now, endedAt: 0 }],
     currentSeasonId: 's0',
-    players: [],  // { id, name, color, avatarExt, avatarVer, createdAt, archived }
-    results: [],  // { id, ts, seasonId, game, label, showName, entries:[{ rosterId, name, points, place }], void }
+    players: [],  // { id, name, color, avatarExt, avatarVer, createdAt, archived, twitchId, twitchLogin }
+    chatters: [], // { id (Twitch-User-ID), login, name, color, firstSeen, lastSeen, msgs, banned, bot }
+    results: [],  // { id, ts, seasonId, game, label, showName, league?, entries:[{ rosterId | twitchId, name, points, place }], void }
     active: {}    // gameId -> resultId des laufenden/zuletzt beendeten Spiels (für Korrekturen)
   };
 }
@@ -72,6 +89,7 @@ function normalize(d) {
     seasons: Array.isArray(d.seasons) && d.seasons.length ? d.seasons : def.seasons,
     currentSeasonId: d.currentSeasonId,
     players: Array.isArray(d.players) ? d.players : [],
+    chatters: Array.isArray(d.chatters) ? d.chatters : [],
     results: Array.isArray(d.results) ? d.results : [],
     active: d.active && typeof d.active === 'object' ? d.active : {}
   };
@@ -80,7 +98,16 @@ function normalize(d) {
   out.players = out.players.filter(p => p && p.id).map(p => ({
     id: String(p.id), name: str(p.name, 40) || 'Spieler', color: isColor(p.color) ? p.color : '#95a5a6',
     avatarExt: EXT_MIME[p.avatarExt] ? p.avatarExt : '', avatarVer: Number(p.avatarVer) || 0,
-    createdAt: Number(p.createdAt) || Date.now(), archived: !!p.archived
+    createdAt: Number(p.createdAt) || Date.now(), archived: !!p.archived,
+    twitchId: isTwitchId(p.twitchId) ? String(p.twitchId) : '', twitchLogin: cleanLogin(p.twitchLogin)
+  }));
+  const seenTw = new Set(); // eine Twitch-ID gehört höchstens zu einem Profil
+  out.players.forEach(p => { if (p.twitchId) { if (seenTw.has(p.twitchId)) { p.twitchId = ''; p.twitchLogin = ''; } else seenTw.add(p.twitchId); } });
+  const seenCh = new Set();
+  out.chatters = out.chatters.filter(c => c && isTwitchId(c.id) && !seenCh.has(String(c.id)) && seenCh.add(String(c.id))).map(c => ({
+    id: String(c.id), login: cleanLogin(c.login), name: str(c.name, 40) || cleanLogin(c.login) || 'chatter',
+    color: isColor(c.color) ? c.color : '', firstSeen: Number(c.firstSeen) || Date.now(), lastSeen: Number(c.lastSeen) || Date.now(),
+    msgs: Number(c.msgs) || 0, banned: !!c.banned, bot: !!c.bot
   }));
   out.results = out.results.filter(r => r && r.id && Array.isArray(r.entries));
   return out;
@@ -97,14 +124,22 @@ function init(dataDir) {
   if (!persistent) console.log('⚠️  Spieler-Datenbank ohne DATA_DIR: liegt in ' + DIR + ' (auf Render ohne Disk nach Neustart weg).');
 }
 
+let saveTimer = 0;
 function save() {
+  clearTimeout(saveTimer); saveTimer = 0;
   const tmp = FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(db));
   fs.renameSync(tmp, FILE); // atomar: nie eine halb geschriebene Datei
 }
+// Chat-Nachrichten kommen sehr oft → gesammelt speichern (max. alle 5 s)
+function saveSoon() { if (!saveTimer) saveTimer = setTimeout(save, 5000); }
+function flush() { if (saveTimer) save(); }
 
 // ---------- Hilfen ----------
 const playerById = id => db.players.find(p => p.id === id) || null;
+const chatterById = id => db.chatters.find(c => c.id === String(id)) || null;
+const playerByTwitch = tid => (tid ? db.players.find(p => p.twitchId === String(tid)) || null : null);
+const isChat = r => r.league === 'chat';
 const seasonById = id => db.seasons.find(x => x.id === id) || null;
 const avatarUrl = p => (p && p.avatarExt && p.avatarVer ? `/media/roster/${p.id}?v=${p.avatarVer}` : '');
 
@@ -203,7 +238,7 @@ function stats(seasonId) {
     return map.get(id);
   };
   db.results.forEach(r => {
-    if (r.void || (seasonId && r.seasonId !== seasonId)) return;
+    if (r.void || isChat(r) || (seasonId && r.seasonId !== seasonId)) return;
     const competitive = r.game !== 'manual' && r.entries.length > 1;
     r.entries.forEach(e => {
       if (!e.rosterId || !playerById(e.rosterId)) return;
@@ -231,6 +266,15 @@ function rankRows(seasonId) {
 }
 
 function publicResult(r) {
+  if (isChat(r)) {
+    return {
+      id: r.id, ts: r.ts, seasonId: r.seasonId, game: r.game, label: r.label, showName: r.showName, league: 'chat',
+      entries: r.entries.filter(e => !isBannedId(e.twitchId)).map(e => {
+        const p = playerByTwitch(e.twitchId);
+        return { twitchId: e.twitchId, rosterId: p ? p.id : null, name: p ? p.name : e.name, points: e.points, place: e.place };
+      })
+    };
+  }
   return {
     id: r.id, ts: r.ts, seasonId: r.seasonId, game: r.game, label: r.label, showName: r.showName,
     entries: r.entries.map(e => ({ rosterId: e.rosterId && playerById(e.rosterId) ? e.rosterId : null, name: e.name, points: e.points, place: e.place }))
@@ -241,11 +285,83 @@ function publicSeasons() {
   return db.seasons.map(x => ({ id: x.id, name: x.name, startedAt: x.startedAt, endedAt: x.endedAt, current: x.id === db.currentSeasonId }));
 }
 
-function leaderboard(seasonId) {
+function leaderboard(seasonId, league) {
   const season = seasonById(seasonId) || seasonById(db.currentSeasonId);
-  const recent = db.results.filter(r => !r.void && r.seasonId === season.id).sort((a, b) => b.ts - a.ts).slice(0, 12).map(publicResult);
-  const total = db.results.filter(r => !r.void && r.seasonId === season.id && r.game !== 'manual').length;
-  return { ok: true, seasons: publicSeasons(), season: { id: season.id, name: season.name, current: season.id === db.currentSeasonId }, games: total, rows: rankRows(season.id), recent };
+  const chat = league === 'chat';
+  const mine = r => !r.void && r.seasonId === season.id && isChat(r) === chat;
+  const recent = db.results.filter(mine).sort((a, b) => b.ts - a.ts).map(publicResult).filter(r => r.entries.length).slice(0, 12);
+  const total = db.results.filter(r => mine(r) && r.game !== 'manual').length;
+  return { ok: true, league: chat ? 'chat' : 'show', seasons: publicSeasons(), season: { id: season.id, name: season.name, current: season.id === db.currentSeasonId }, games: total, rows: chat ? chatRows(season.id) : rankRows(season.id), recent };
+}
+
+// ---------- Chat-Liga ----------
+const isBannedId = tid => { const c = chatterById(tid); return !!(c && c.banned); };
+
+function chatStats(seasonId) {
+  const map = new Map();
+  db.results.forEach(r => {
+    if (r.void || !isChat(r) || (seasonId && r.seasonId !== seasonId)) return;
+    r.entries.forEach(e => {
+      if (!e.twitchId || isBannedId(e.twitchId)) return;
+      if (!map.has(e.twitchId)) map.set(e.twitchId, { points: 0, games: 0, wins: 0, best: null, lastTs: 0, name: e.name });
+      const x = map.get(e.twitchId);
+      x.points += e.points;
+      if (r.game !== 'manual') {
+        x.games += 1;
+        if (e.place === 1 && e.points > 0) x.wins += 1;
+        if (x.best === null || e.points > x.best) x.best = e.points;
+      }
+      if (r.ts >= x.lastTs) { x.lastTs = r.ts; x.name = e.name || x.name; }
+    });
+  });
+  return map;
+}
+
+// Anzeige-Daten eines Chatters: hat er ein Kandidaten-Profil, gewinnt das Profil (Name, Farbe, Avatar)
+function chatIdentity(tid, fallbackName) {
+  const p = playerByTwitch(tid), c = chatterById(tid);
+  return {
+    twitchId: String(tid), rosterId: p ? p.id : null,
+    name: p ? p.name : (c ? c.name : fallbackName || 'Zuschauer'),
+    login: c ? c.login : (p ? p.twitchLogin : ''),
+    color: p ? p.color : (c && c.color) || colorFor(tid),
+    avatar: p ? avatarUrl(p) : ''
+  };
+}
+const CHAT_COLORS = ['#ff4d8d', '#6d5bff', '#19d3c5', '#ffb020', '#3aa0ff', '#2ecc71', '#e67e22', '#c86bff', '#ff6b6b'];
+function colorFor(tid) { let h = 0; String(tid).split('').forEach(ch => { h = (h * 31 + ch.charCodeAt(0)) >>> 0; }); return CHAT_COLORS[h % CHAT_COLORS.length]; }
+
+function chatRows(seasonId) {
+  const st = chatStats(seasonId);
+  const rows = [...st.entries()].map(([tid, x]) => ({ id: tid, ...chatIdentity(tid, x.name), points: x.points, games: x.games, wins: x.wins, best: x.best, lastTs: x.lastTs }))
+    .filter(r => r.points || r.games)
+    .sort((a, b) => b.points - a.points || b.wins - a.wins || b.games - a.games || a.name.localeCompare(b.name, 'de'));
+  rows.forEach(r => { r.rank = 1 + rows.filter(x => x.points > r.points).length; });
+  return rows;
+}
+
+// Chat-Teil eines Profils (für Kandidaten-Profil mit Twitch-ID und für reine Chatter)
+function chatProfile(tid) {
+  if (!tid) return null;
+  const all = chatStats(null).get(String(tid)) || { points: 0, games: 0, wins: 0, best: null };
+  const seasons = db.seasons.map(x => {
+    const r = chatRows(x.id).find(row => row.twitchId === String(tid));
+    return { id: x.id, name: x.name, current: x.id === db.currentSeasonId, points: r ? r.points : 0, games: r ? r.games : 0, wins: r ? r.wins : 0, rank: r ? r.rank : null };
+  });
+  const history = db.results.filter(r => !r.void && isChat(r) && r.entries.some(e => e.twitchId === String(tid))).sort((a, b) => b.ts - a.ts).slice(0, 60).map(r => {
+    const e = r.entries.find(x => x.twitchId === String(tid));
+    return { id: r.id, ts: r.ts, seasonId: r.seasonId, game: r.game, label: r.label, note: r.note || '', points: e.points, place: e.place, of: r.entries.length };
+  });
+  return { total: { points: all.points, games: all.games, wins: all.wins, best: all.best }, seasons, history };
+}
+
+function chatterProfile(tid) {
+  const p = playerByTwitch(tid);
+  if (p) return profile(p.id); // ein Mensch = ein Profil
+  const c = chatterById(tid);
+  if (!c || c.banned) return null;
+  const chat = chatProfile(tid);
+  return { ok: true, kind: 'chatter', player: { id: c.id, name: c.name, login: c.login, color: c.color || colorFor(c.id), avatar: '', createdAt: c.firstSeen }, total: null, seasons: [], history: [], chat };
 }
 
 function profile(id) {
@@ -256,11 +372,12 @@ function profile(id) {
     return { id: x.id, name: x.name, current: x.id === db.currentSeasonId, points: r ? r.points : 0, games: r ? r.games : 0, wins: r ? r.wins : 0, rank: r && (r.games || r.points) ? r.rank : null };
   });
   const all = stats(null).get(id) || { points: 0, games: 0, wins: 0, best: null };
-  const history = db.results.filter(r => !r.void && r.entries.some(e => e.rosterId === id)).sort((a, b) => b.ts - a.ts).slice(0, 60).map(r => {
+  const history = db.results.filter(r => !r.void && !isChat(r) && r.entries.some(e => e.rosterId === id)).sort((a, b) => b.ts - a.ts).slice(0, 60).map(r => {
     const e = r.entries.find(x => x.rosterId === id);
     return { id: r.id, ts: r.ts, seasonId: r.seasonId, game: r.game, label: r.label, note: r.note || '', points: e.points, place: e.place, of: r.entries.length };
   });
-  return { ok: true, player: { id: p.id, name: p.name, color: p.color, avatar: avatarUrl(p), createdAt: p.createdAt }, total: all, seasons, history };
+  const chat = p.twitchId && !isBannedId(p.twitchId) ? chatProfile(p.twitchId) : null;
+  return { ok: true, kind: 'player', player: { id: p.id, name: p.name, color: p.color, avatar: avatarUrl(p), createdAt: p.createdAt, login: p.twitchId ? p.twitchLogin : '' }, total: all, seasons, history, chat: chat && (chat.total.games || chat.total.points) ? chat : null };
 }
 
 // Vollansicht für den Admin
@@ -272,6 +389,20 @@ function adminView(state) {
     showPlayers: state.players.map(sp => ({ id: sp.id, name: sp.name, color: sp.color, rosterId: sp.rosterId && playerById(sp.rosterId) ? sp.rosterId : null, hasDataAvatar: /^data:image\//.test(sp.avatar || '') })),
     results: db.results.slice().sort((a, b) => b.ts - a.ts).slice(0, 200).map(r => ({ ...publicResult(r), void: !!r.void, note: r.note || '', active: Object.values(db.active).includes(r.id) })),
     rows: rankRows(db.currentSeasonId)
+  };
+}
+
+// Chatter-Liste für den Admin (Tab „Twitch-Chat“)
+function chatterView() {
+  const season = chatStats(db.currentSeasonId), all = chatStats(null);
+  return {
+    ok: true, persistent, currentSeasonId: db.currentSeasonId,
+    seasonName: (seasonById(db.currentSeasonId) || {}).name || '',
+    players: db.players.filter(p => !p.archived || p.twitchId).map(p => ({ id: p.id, name: p.name, color: p.color, avatar: avatarUrl(p), twitchId: p.twitchId, twitchLogin: p.twitchLogin, archived: p.archived })),
+    chatters: db.chatters.map(c => {
+      const p = playerByTwitch(c.id), s = season.get(c.id), a = all.get(c.id);
+      return { ...c, rosterId: p ? p.id : null, rosterName: p ? p.name : '', seasonPoints: s ? s.points : 0, totalPoints: a ? a.points : 0, games: a ? a.games : 0 };
+    }).sort((a, b) => b.lastSeen - a.lastSeen)
   };
 }
 
@@ -409,9 +540,105 @@ function apply(state, type, p) {
       db.players.forEach(pl => { if (syncShowPlayers(state, pl)) changed = true; });
       return { ok: true, stateChanged: changed };
     }
+    // ---------- Twitch / Chat-Liga ----------
+    case 'PLAYER_TWITCH': { // Profil mit Twitch-Namen verknüpfen ({ login: '' } = lösen)
+      const pl = playerById(p.id);
+      if (!pl) return { ok: false, error: 'Spieler nicht gefunden' };
+      if (!str(p.login, 60)) { pl.twitchId = ''; pl.twitchLogin = ''; save(); return { ok: true }; }
+      const login = cleanLogin(p.login);
+      if (!login) return { ok: false, error: 'Ungültiger Twitch-Name (nur Buchstaben, Zahlen, _)' };
+      const c = db.chatters.find(x => x.login === login);
+      const other = db.players.find(x => x.id !== pl.id && (x.twitchLogin === login || (c && x.twitchId === c.id)));
+      if (other) return { ok: false, error: `„${login}“ ist schon mit „${other.name}“ verknüpft.` };
+      pl.twitchLogin = c ? c.login : login;
+      pl.twitchId = c ? c.id : ''; // noch nie im Chat gesehen → ID wird beim ersten Chatten ergänzt
+      save();
+      return { ok: true, pending: !c };
+    }
+    case 'CHATTER_LINK': { // Chatter → Profil verknüpfen ({ rosterId: null } = lösen)
+      const c = chatterById(p.twitchId);
+      if (!c) return { ok: false, error: 'Chatter nicht gefunden' };
+      db.players.forEach(x => { if (x.twitchId === c.id || (!x.twitchId && x.twitchLogin === c.login)) { x.twitchId = ''; x.twitchLogin = ''; } });
+      if (p.rosterId) {
+        const pl = playerById(p.rosterId);
+        if (!pl) return { ok: false, error: 'Profil nicht gefunden' };
+        pl.twitchId = c.id; pl.twitchLogin = c.login;
+      }
+      save();
+      return { ok: true };
+    }
+    case 'CHATTER_TO_PROFILE': { // aus einem Chatter ein Kandidaten-Profil machen
+      const c = chatterById(p.twitchId);
+      if (!c) return { ok: false, error: 'Chatter nicht gefunden' };
+      if (playerByTwitch(c.id)) return { ok: false, error: 'Hat schon ein Profil' };
+      const pl = { id: uid(), name: c.name, color: c.color || colorFor(c.id), avatarExt: '', avatarVer: 0, createdAt: Date.now(), archived: false, twitchId: c.id, twitchLogin: c.login };
+      db.players.push(pl); save();
+      return { ok: true, id: pl.id };
+    }
+    case 'CHATTER_BAN': {
+      const c = chatterById(p.twitchId);
+      if (!c) return { ok: false, error: 'Chatter nicht gefunden' };
+      c.banned = !!p.banned; save();
+      return { ok: true, hideChatter: c.banned ? c.id : '' };
+    }
+    case 'CHATTER_DELETE': { // Chatter + alle seine Chat-Punkte entfernen (Profil-Verknüpfung bleibt)
+      const tid = String(p.twitchId || '');
+      if (!chatterById(tid)) return { ok: false, error: 'Chatter nicht gefunden' };
+      db.chatters = db.chatters.filter(c => c.id !== tid);
+      db.results.forEach(r => { if (isChat(r)) r.entries = withPlaces(r.entries.filter(e => e.twitchId !== tid)); });
+      db.results = db.results.filter(r => !isChat(r) || r.entries.length);
+      save();
+      return { ok: true };
+    }
+    case 'CHAT_POINTS': { // Bonus/Abzug in der Chat-Liga
+      const c = chatterById(p.twitchId);
+      const pts = Math.round(Number(p.points));
+      if (!c || !Number.isFinite(pts) || !pts) return { ok: false, error: 'Chatter und Punkte (≠ 0) angeben' };
+      db.results.push({ id: uid(), ts: Date.now(), seasonId: db.currentSeasonId, game: 'manual', league: 'chat', label: 'Chat-Bonus', note: str(p.note, 80), showName: '', entries: [{ twitchId: c.id, name: c.name, points: pts, place: 1 }], void: false });
+      save();
+      return { ok: true };
+    }
     default:
       return { ok: false, error: 'Unbekannte Aktion: ' + type };
   }
+}
+
+// ---------- Schnittstelle für den Twitch-Chat (server-twitch.js) und die Spiele ----------
+// Jede Chat-Nachricht: Chatter anlegen/aktualisieren. Rückgabe { banned } – gesperrte Chatter sieht niemand.
+function touchChatter(u) {
+  if (!u || !isTwitchId(u.id)) return { banned: false };
+  const id = String(u.id), now = Date.now();
+  let c = chatterById(id);
+  const login = cleanLogin(u.login);
+  if (!c) {
+    const bot = KNOWN_BOTS.has(login);
+    c = { id, login, name: str(u.name, 40) || login || 'chatter', color: isColor(u.color) ? u.color : '', firstSeen: now, lastSeen: now, msgs: 0, banned: bot, bot };
+    db.chatters.push(c);
+    if (bot) console.log('🤖 Chat-Bot automatisch gesperrt: ' + login);
+  }
+  if (login) c.login = login;
+  if (u.name) c.name = str(u.name, 40);
+  if (isColor(u.color)) c.color = u.color;
+  c.lastSeen = now; c.msgs += 1;
+  // Profil, das nur mit dem Twitch-Namen verknüpft wurde → jetzt die echte ID eintragen
+  if (login && !playerByTwitch(id)) {
+    const pl = db.players.find(p => !p.twitchId && p.twitchLogin === login);
+    if (pl) { pl.twitchId = id; console.log(`🔗 Profil „${pl.name}“ mit Twitch-ID von ${login} verbunden.`); }
+  }
+  saveSoon();
+  return { banned: c.banned };
+}
+function isBanned(twitchId) { return isBannedId(twitchId); }
+
+// Chat-Ergebnis eines Spiels buchen. entries: [{ twitchId, name, points }] → Plätze werden berechnet.
+function addChatResult(o) {
+  o = o || {};
+  const entries = withPlaces((o.entries || []).filter(e => e && isTwitchId(e.twitchId) && !isBannedId(e.twitchId))
+    .map(e => ({ twitchId: String(e.twitchId), name: str(e.name, 40) || (chatterById(e.twitchId) || {}).name || 'Zuschauer', points: Math.round(Number(e.points)) || 0 })));
+  if (!entries.length) return null;
+  const r = { id: uid(), ts: Date.now(), seasonId: db.currentSeasonId, game: str(o.game, 20) || 'chat', league: 'chat', label: str(o.label, 40) || 'Chat', note: str(o.note, 80), showName: str(o.showName, 60), entries, void: false };
+  db.results.push(r); save();
+  return r.id;
 }
 
 function exportData() {
@@ -425,7 +652,13 @@ function handleRequest(req, res, ctx) {
   const q = new URLSearchParams(qs);
 
   if (req.method === 'GET' && pathname === '/api/leaderboard') {
-    ctx.sendJson(res, 200, leaderboard(q.get('season')));
+    ctx.sendJson(res, 200, leaderboard(q.get('season'), q.get('league')));
+    return true;
+  }
+  const cm = pathname.match(/^\/api\/leaderboard\/chatter\/(\d{1,20})$/);
+  if (req.method === 'GET' && cm) {
+    const out = chatterProfile(cm[1]);
+    ctx.sendJson(res, out ? 200 : 404, out || { ok: false, error: 'Zuschauer nicht gefunden' });
     return true;
   }
   const pm = pathname.match(/^\/api\/leaderboard\/player\/([A-Za-z0-9-]+)$/);
@@ -450,6 +683,7 @@ function handleRequest(req, res, ctx) {
   if (!ctx.isAuthed(req)) { ctx.sendJson(res, 401, { ok: false, error: 'Nicht angemeldet' }); return true; }
 
   if (req.method === 'GET' && pathname === '/api/roster') { ctx.sendJson(res, 200, adminView(ctx.getState())); return true; }
+  if (req.method === 'GET' && pathname === '/api/roster/chatters') { ctx.sendJson(res, 200, chatterView()); return true; }
   if (req.method === 'GET' && pathname === '/api/roster/export') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="jackpot-spieler-datenbank.json"' });
     res.end(JSON.stringify(exportData()));
@@ -461,6 +695,7 @@ function handleRequest(req, res, ctx) {
       try { out = apply(ctx.getState(), body.type, body.payload); }
       catch (e) { out = { ok: false, error: String(e && e.message || e) }; }
       if (out.stateChanged) ctx.onStateChange();
+      if (out.hideChatter && ctx.onHideChatter) ctx.onHideChatter(out.hideChatter);
       ctx.sendJson(res, out.ok ? 200 : 400, out);
     }).catch(e => ctx.sendJson(res, 400, { ok: false, error: String(e) }));
     return true;
@@ -469,4 +704,4 @@ function handleRequest(req, res, ctx) {
   return true;
 }
 
-module.exports = { init, snapshot, afterAction, clearActive, handleRequest, GAMES };
+module.exports = { init, snapshot, afterAction, clearActive, handleRequest, GAMES, touchChatter, isBanned, addChatResult, flush };

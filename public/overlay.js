@@ -7,7 +7,7 @@ let winnerKey = null;
 let confettiRaf = null;
 
 initStage();
-connectLiveState(renderOverlay);
+ChatOverlay.attach(connectLiveState(renderOverlay)); // Chat-Box hört auf die Ereignisse „twitch“/„chat“ derselben Verbindung
 
 // Timer läuft lokal weiter (Start-Zeitpunkt kommt vom Server) – kein Neuaufbau nötig
 setInterval(() => {
@@ -40,6 +40,7 @@ function initStage() {
 
   SpyOverlay.mount(stageEl); // Spy-Master-Ansicht (wird nur gezeigt, wenn es das aktive Spiel ist)
   LobbyOverlay.mount(stageEl); // Show-Regie: Intro + Spielauswahl (activeGame === 'lobby')
+  ChatOverlay.mount(stageEl); // Twitch-Chat-Box (Ecke + an/aus im Admin, nie über der Facecam)
 
   // Gewinner-Ebene (liegt über allem außer deiner Facecam-Umrandung)
   winnerLayer = document.createElement('div');

@@ -8,6 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const home = require('./server-home'); // Startseite / Spielauswahl
 const roster = require('./server-roster'); // Spieler-Datenbank, Seasons, Leaderboard (eigene Datei in DATA_DIR/roster)
+const twitch = require('./server-twitch'); // Twitch-Chat anonym mitlesen (IRC), Chat-Box im Overlay (Einstellungen in DATA_DIR/twitch)
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -1169,6 +1170,12 @@ function broadcastState() {
   sseClients.forEach(res => res.write(payload));
 }
 
+// Eigene SSE-Ereignisse neben dem State (z. B. „chat“, „twitch“). Alte Seiten hören nur auf onmessage → stört sie nicht.
+function broadcastEvent(name, data) {
+  const payload = `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+  sseClients.forEach(res => { try { res.write(payload); } catch (e) { /* Verbindung bereits zu */ } });
+}
+
 // ============================================================
 // HTTP-Server
 // ============================================================
@@ -1250,8 +1257,12 @@ const server = http.createServer(async (req, res) => {
   // Spieler-Datenbank / Leaderboard: /api/leaderboard (öffentlich), /media/roster/<id>, /api/roster* (Login)
   if (roster.handleRequest(req, res, {
     getState: () => state, isAuthed, readBody, sendJson,
-    onStateChange: () => { saveState(); broadcastState(); }
+    onStateChange: () => { saveState(); broadcastState(); },
+    onHideChatter: (id) => twitch.hideUser(id)
   })) return;
+
+  // Twitch-Chat: GET /api/twitch (öffentlich), POST /api/twitch (Login) – Kanal, Overlay-Box, Testnachricht
+  if (twitch.handleRequest(req, res, { isAuthed, readBody, sendJson })) return;
 
   // Kachelbild der Startseite: /media/home/<quiz|beichten|spy>?v=<imageVer>
   if (home.handleHomeMedia(req, res, state)) return;
@@ -1279,6 +1290,7 @@ const server = http.createServer(async (req, res) => {
       'Access-Control-Allow-Origin': '*'
     });
     res.write(`data: ${slimJson()}\n\n`);
+    res.write(`event: twitch\ndata: ${JSON.stringify(twitch.publicInfo(true))}\n\n`); // Chat-Box: Einstellungen + letzte Nachrichten
     sseClients.push(res);
     req.on('close', () => { sseClients = sseClients.filter(c => c !== res); });
     return;
@@ -1401,12 +1413,22 @@ const server = http.createServer(async (req, res) => {
   serveStatic(req, res);
 });
 
+// Twitch-Chat starten (verbindet automatisch, sobald im Admin ein Kanal eingetragen ist)
+twitch.init(DATA_DIR, {
+  broadcast: broadcastEvent,
+  // jede Nachricht: Chatter in der Spieler-Datenbank merken (über die Twitch-ID); gesperrte fallen hier raus
+  accept: (msg) => !msg.userId || !roster.touchChatter({ id: msg.userId, login: msg.login, name: msg.name, color: msg.color }).banned
+});
+// Chatter werden gesammelt gespeichert → beim Beenden noch schnell schreiben
+['SIGTERM', 'SIGINT'].forEach(sig => process.once(sig, () => { try { roster.flush(); } catch (e) { /* egal */ } process.exit(0); }));
+
 server.listen(PORT, () => {
   console.log('==========================================');
   console.log(' Jackpot (Beat the M) — Gameshow-Plattform läuft!');
   console.log(` Moderator:  http://localhost:${PORT}/moderator.html`);
   console.log(` Overlay:    http://localhost:${PORT}/overlay.html`);
   console.log(` Leaderboard: http://localhost:${PORT}/leaderboard.html`);
+  console.log(` Admin:      http://localhost:${PORT}/admin.html  (Tab „💬 Twitch-Chat“)`);
   console.log(` Moderator-Passwort: ${MOD_PASSWORD}`);
   console.log('==========================================');
 });
